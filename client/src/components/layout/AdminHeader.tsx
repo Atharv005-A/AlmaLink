@@ -1,7 +1,8 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
-import { Bell, LogOut } from "lucide-react";
+import { NotificationBell } from "@/components/common/NotificationBell";
+import { LogOut } from "lucide-react";
 
 interface AdminHeaderProps {
   breadcrumbs?: { label: string; href?: string }[];
@@ -96,14 +97,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
       {/* Right: Actions & User Pill (Figma 3314:45305) */}
       <div className="flex items-center gap-3">
-        {/* Notification Bell */}
-        <button
-          title="Notifications"
-          className="h-9 w-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[#B8BFD1] hover:text-white hover:bg-white/10 transition-colors relative"
-        >
-          <Bell className="h-4 w-4" />
-          <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[#5D5FEF]" />
-        </button>
+        {/* Live Notification Bell */}
+        <NotificationBell
+          variant="admin"
+          viewAllHref={isCoordinator ? "/coordinator/notifications" : "/admin/notifications"}
+        />
 
         {/* Profile Pill */}
         <div className="h-9 px-3 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2.5">

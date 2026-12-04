@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
-import { Bell, ChevronDown, User, LogOut } from "lucide-react";
+import { NotificationBell } from "@/components/common/NotificationBell";
+import { ChevronDown, User, LogOut } from "lucide-react";
 
 interface AlumniHeaderProps {
   breadcrumbs?: { label: string; href?: string }[];
@@ -82,12 +83,7 @@ export const AlumniHeader: React.FC<AlumniHeaderProps> = ({
 
       {/* Right: Notifications & Profile Pill */}
       <div className="flex items-center gap-5">
-        <button
-          className="text-slate-400 hover:text-white transition-colors relative p-1"
-          aria-label="Notifications"
-        >
-          <Bell className="h-4 w-4" />
-        </button>
+        <NotificationBell variant="alumni" viewAllHref="/alumni/notifications" />
 
         {/* User Pill with Dropdown */}
         <div className="relative">
