@@ -61,14 +61,19 @@ export class AuthService {
   }
 
   /**
-   * Sets a tamper-proof HTTP-only cookie in the user's browser
+   * Sets a tamper-proof HTTP-only cookie in the user's browser.
+   * When maxAgeMs is null, omits maxAge to issue a browser-session cookie.
    */
-  static setAuthCookie(res: Response, token: string, maxAgeMs = 7 * 24 * 60 * 60 * 1000): void {
+  static setAuthCookie(
+    res: Response,
+    token: string,
+    maxAgeMs: number | null = 7 * 24 * 60 * 60 * 1000
+  ): void {
     res.cookie(AUTH_COOKIE_NAME, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: maxAgeMs,
+      ...(maxAgeMs !== null ? { maxAge: maxAgeMs } : {}),
     });
   }
 

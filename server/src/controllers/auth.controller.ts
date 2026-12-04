@@ -249,9 +249,9 @@ export class AuthController {
       const userRole = user.role.name as Role;
       const cellId = user.cellCoordinator?.cellId || null;
 
-      // 5. Generate signed JWT token (extended lifetime when Remember Me is selected)
+      // 5. Generate signed JWT token (persistent 30d cookie vs browser-session cookie)
       const tokenExpiry = rememberMe ? "30d" : "1d";
-      const cookieMaxAgeMs = rememberMe ? 30 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+      const cookieMaxAgeMs = rememberMe ? 30 * 24 * 60 * 60 * 1000 : null;
 
       const token = AuthService.generateToken(
         {
