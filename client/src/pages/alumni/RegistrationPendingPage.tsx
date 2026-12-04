@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { authApi } from "@/api/auth.api";
+import { getStoredUser, updateStoredUser } from "@/lib/auth-storage";
 import {
   CheckCircle2,
   ArrowLeft,
@@ -24,14 +25,8 @@ export const RegistrationPendingPage: React.FC = () => {
   const location = useLocation();
   const state = (location.state as PendingLocationState) || {};
 
-  // Try to retrieve user details from route state, or local storage fallback
-  let storedUser: { fullName?: string; email?: string } = {};
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) storedUser = JSON.parse(raw);
-  } catch {
-    // fallback
-  }
+  // Try to retrieve user details from route state, or active storage fallback
+  const storedUser = getStoredUser<{ fullName?: string; email?: string }>() || {};
 
   const fullName = state.fullName || storedUser.fullName || "Alumnus";
   const firstName = fullName.trim().split(" ")[0] || "Alumnus";
@@ -75,18 +70,11 @@ export const RegistrationPendingPage: React.FC = () => {
         if (res.verificationNote) {
           setVerificationNote(res.verificationNote);
         }
-        try {
-          const raw = localStorage.getItem("almalink_user");
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed.email?.toLowerCase() === res.email?.toLowerCase()) {
-              localStorage.setItem(
-                "almalink_user",
-                JSON.stringify({ ...parsed, alumniVerificationStatus: res.verificationStatus })
-              );
-            }
-          }
-        } catch {}
+        updateStoredUser((parsed) =>
+          parsed.email?.toLowerCase() === res.email?.toLowerCase()
+            ? { ...parsed, alumniVerificationStatus: res.verificationStatus }
+            : parsed
+        );
       }
     } catch {
       // Ignore polling errors

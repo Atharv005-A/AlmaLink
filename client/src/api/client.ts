@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getAuthToken } from "@/lib/auth-storage";
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "/api",
@@ -8,10 +9,10 @@ export const apiClient = axios.create({
   },
 });
 
-// Request Interceptor: Attach Authorization Bearer token from localStorage as fallback
+// Request Interceptor: Attach Authorization Bearer token from active storage as fallback
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("almalink_token");
+    const token = getAuthToken();
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }

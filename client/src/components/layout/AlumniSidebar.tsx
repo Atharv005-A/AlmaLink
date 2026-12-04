@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
 import { ConfirmLogoutModal } from "@/components/common/ConfirmLogoutModal";
+import { getStoredUser } from "@/lib/auth-storage";
 import { Home, Mail, User, Bell, Menu, X, LogOut } from "lucide-react";
 
 interface AlumniSidebarProps {
@@ -25,22 +26,19 @@ export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
           ? "notifications"
           : "home");
 
-  let user: { fullName?: string; email?: string; program?: string; graduationYear?: number } = {
-    fullName: "Aarav Deshmukh",
-    program: "MCA",
-    graduationYear: 2018,
-  };
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      user = {
-        fullName: parsed.fullName || "Aarav Deshmukh",
-        program: parsed.program || "MCA",
-        graduationYear: parsed.graduationYear || 2024,
-      };
-    }
-  } catch {}
+  const parsed = getStoredUser();
+  const user: { fullName?: string; email?: string; program?: string; graduationYear?: number } =
+    parsed
+      ? {
+          fullName: parsed.fullName || "Aarav Deshmukh",
+          program: parsed.program || "MCA",
+          graduationYear: parsed.graduationYear || 2024,
+        }
+      : {
+          fullName: "Aarav Deshmukh",
+          program: "MCA",
+          graduationYear: 2018,
+        };
 
   const getInitials = (name?: string) => {
     if (!name) return "AD";

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
 import { ConfirmLogoutModal } from "@/components/common/ConfirmLogoutModal";
+import { getStoredUser } from "@/lib/auth-storage";
 import {
   LayoutDashboard,
   CheckCircle2,
@@ -31,33 +32,27 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
   const navigate = useNavigate();
 
   // Retrieve user session dynamically
-  let user: { fullName?: string; email?: string; role?: string } | null = null;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {}
+  const storedUser = getStoredUser<{ fullName?: string; email?: string; role?: string }>();
 
   // If user session exists, their authenticated role determines the sidebar.
   // Otherwise fallback to route-based detection for preview/unauthenticated testing.
-  const isCoordinator = user
-    ? user.role === "CELL_COORDINATOR"
+  const isCoordinator = storedUser
+    ? storedUser.role === "CELL_COORDINATOR"
     : window.location.pathname.startsWith("/coordinator");
 
-  if (!user) {
-    if (isCoordinator) {
-      user = {
-        fullName: "Prof. Meera Kulkarni",
-        email: "meera.tech@imcc.mespune.in",
-        role: "CELL_COORDINATOR",
-      };
-    } else {
-      user = {
-        fullName: "Dr. Anjali Joshi",
-        email: "admin@imcc.mespune.in",
-        role: "COLLEGE_ADMIN",
-      };
-    }
-  }
+  const user =
+    storedUser ??
+    (isCoordinator
+      ? {
+          fullName: "Prof. Meera Kulkarni",
+          email: "meera.tech@imcc.mespune.in",
+          role: "CELL_COORDINATOR",
+        }
+      : {
+          fullName: "Dr. Anjali Joshi",
+          email: "admin@imcc.mespune.in",
+          role: "COLLEGE_ADMIN",
+        });
 
   // Navigation Items customized by role (Figma Frame 3314:45305 & 3314:46128)
   const navItems = isCoordinator
