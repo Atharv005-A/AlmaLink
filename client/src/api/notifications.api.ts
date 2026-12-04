@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export interface NotificationItem {
   notificationId: number;
@@ -11,17 +12,20 @@ export interface NotificationItem {
   createdAt: string;
 }
 
+export interface NotificationsResponse {
+  status: string;
+  data: NotificationItem[];
+  unreadCount: number;
+}
+
 export const notificationsApi = {
-  getNotifications: async (): Promise<{
-    status: string;
-    data: NotificationItem[];
-    unreadCount: number;
-  }> => {
-    const res = await apiClient.get<{
-      status: string;
-      data: NotificationItem[];
-      unreadCount: number;
-    }>("/notifications");
+  getNotifications: async (): Promise<NotificationsResponse> => {
+    const token = localStorage.getItem("almalink_token");
+    if (token?.startsWith("demo-jwt-token-")) {
+      return { status: "success", data: [], unreadCount: 0 };
+    }
+
+    const res = await apiClient.get<NotificationsResponse>("/notifications");
     return res.data;
   },
 
@@ -38,4 +42,33 @@ export const notificationsApi = {
     );
     return res.data;
   },
+};
+
+export const useNotifications = () => {
+  return useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => notificationsApi.getNotifications(),
+    staleTime: 30_000,
+    retry: false,
+  });
+};
+
+export const useMarkNotificationRead = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => notificationsApi.markAsRead(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+};
+
+export const useMarkAllNotificationsRead = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => notificationsApi.markAllAsRead(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
 };
