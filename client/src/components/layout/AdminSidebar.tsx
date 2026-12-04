@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
+import { ConfirmLogoutModal } from "@/components/common/ConfirmLogoutModal";
 import {
   LayoutDashboard,
   CheckCircle2,
@@ -26,6 +27,7 @@ interface AdminSidebarProps {
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboard" }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const navigate = useNavigate();
 
   // Retrieve user session dynamically
@@ -218,7 +220,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
           </div>
         </div>
         <button
-          onClick={handleLogout}
+          type="button"
+          onClick={() => setShowLogoutConfirm(true)}
           title="Sign Out"
           className="text-[#71778A] hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors shrink-0"
         >
@@ -230,6 +233,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
 
   return (
     <>
+      <ConfirmLogoutModal
+        open={showLogoutConfirm}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={async () => {
+          await handleLogout();
+          setShowLogoutConfirm(false);
+        }}
+      />
       {/* Desktop Persistent Left Sidebar */}
       <aside className="hidden lg:block w-[236px] flex-shrink-0">
         <div className="fixed top-0 left-0 w-[236px] h-screen overflow-y-auto z-40">

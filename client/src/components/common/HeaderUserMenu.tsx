@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, LogOut } from "lucide-react";
+import { ConfirmLogoutModal } from "./ConfirmLogoutModal";
 
 export interface HeaderMenuItem {
   label: string;
@@ -26,6 +27,7 @@ export const HeaderUserMenu: React.FC<HeaderUserMenuProps> = ({
   onLogout,
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,7 +84,7 @@ export const HeaderUserMenu: React.FC<HeaderUserMenuProps> = ({
             type="button"
             onClick={() => {
               setDropdownOpen(false);
-              onLogout();
+              setShowLogoutConfirm(true);
             }}
             className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-rose-600 hover:bg-rose-50 transition-colors text-left"
           >
@@ -91,6 +93,15 @@ export const HeaderUserMenu: React.FC<HeaderUserMenuProps> = ({
           </button>
         </div>
       )}
+
+      <ConfirmLogoutModal
+        open={showLogoutConfirm}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={async () => {
+          await onLogout();
+          setShowLogoutConfirm(false);
+        }}
+      />
     </div>
   );
 };
