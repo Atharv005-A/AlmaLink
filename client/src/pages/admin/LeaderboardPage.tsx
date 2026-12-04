@@ -9,11 +9,12 @@
  * -------------------------------------------------
  */
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { useLeaderboard, LeaderboardEntryDTO } from "@/api/awards.api";
+import { useCells } from "@/api/staff-cells.api";
 import {
   Trophy,
   Award,
@@ -32,7 +33,7 @@ import {
 
 export const LeaderboardPage: React.FC = () => {
   const [academicYear, setAcademicYear] = useState<string>("2026-27");
-  const [selectedCell, setSelectedCell] = useState<string>("ALL");
+  const [selectedCellId, setSelectedCellId] = useState<number | "ALL">("ALL");
   const [batchFilter, setBatchFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedAlumnus, setSelectedAlumnus] = useState<LeaderboardEntryDTO | null>(null);
@@ -47,15 +48,8 @@ export const LeaderboardPage: React.FC = () => {
     }
   } catch {}
 
-  const cellIdParam =
-    selectedCell === "PLACEMENT"
-      ? 1
-      : selectedCell === "ENTREPRENEURSHIP"
-        ? 2
-        : selectedCell === "TECH"
-          ? 3
-          : undefined;
-
+  const { data: cellsList = [] } = useCells();
+  const cellIdParam = selectedCellId === "ALL" ? undefined : selectedCellId;
   const batchParam = batchFilter !== "ALL" ? parseInt(batchFilter, 10) : undefined;
 
   const { data: leaderboard = [], isLoading } = useLeaderboard({
@@ -63,6 +57,15 @@ export const LeaderboardPage: React.FC = () => {
     cellId: cellIdParam,
     batch: batchParam,
   });
+
+  // Dynamic batch list combining standard recent years + any batches present in leaderboard
+  const availableBatches = useMemo(() => {
+    const years = new Set<number>([2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018]);
+    leaderboard.forEach((item) => {
+      if (item.graduationYear) years.add(item.graduationYear);
+    });
+    return Array.from(years).sort((a, b) => b - a);
+  }, [leaderboard]);
 
   // Client-side search filtering
   const filteredList = leaderboard.filter((item) => {
@@ -83,11 +86,11 @@ export const LeaderboardPage: React.FC = () => {
     activeContributorsCount > 0 ? Math.round(totalVerifiedPoints / activeContributorsCount) : 0;
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] text-slate-800 antialiased overflow-hidden">
+    <div className="min-h-screen bg-[#F6F7FA] text-slate-800 antialiased flex flex-col lg:flex-row">
       {/* Sidebar Navigation */}
       <AdminSidebar activeNav="leaderboard" />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0">
         <AdminHeader
           breadcrumbs={[
             {
@@ -98,41 +101,37 @@ export const LeaderboardPage: React.FC = () => {
           ]}
         />
 
-        <main className="p-6 md:p-8 max-w-7xl mx-auto w-full space-y-6">
-          {/* Header Banner & Internal Privacy Notice */}
-          <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden">
-            <div className="absolute right-0 top-0 bottom-0 w-96 bg-[radial-gradient(circle_at_top_right,rgba(99,102,241,0.25),transparent_70%)] pointer-events-none" />
-
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-300 border border-amber-400/30">
-                    <ShieldAlert className="w-3.5 h-3.5" />
-                    Internal Staff Only — Confidential
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/10 text-slate-200">
-                    Academic Session {academicYear}
-                  </span>
-                </div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-                  Alumni Contribution Leaderboard
-                </h1>
-                <p className="text-sm text-slate-300 mt-1 max-w-2xl">
-                  Real-time aggregated points earned through verified guest lectures, hackathon
-                  judging, student project mentorships, and mock interviews across all IMCC cells.
-                </p>
+        <main className="flex-1 p-6 sm:p-8 space-y-6 max-w-[1280px] w-full">
+          {/* Page Header — consistent dimensions with Admin shell */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                  <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                  Internal Staff Only — Confidential
+                </span>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-brand-iris border border-brand-iris/20">
+                  Academic Session {academicYear}
+                </span>
               </div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                Alumni Contribution Leaderboard
+              </h1>
+              <p className="text-sm text-slate-500 mt-1 max-w-2xl">
+                Real-time aggregated points earned through verified guest lectures, hackathon
+                judging, student project mentorships, and mock interviews across all IMCC cells.
+              </p>
+            </div>
 
-              <div className="flex items-center gap-3">
-                <Link
-                  to={isCoordinator ? "/coordinator/awards" : "/admin/awards"}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm transition-all shadow-md hover:shadow-indigo-500/25 shrink-0"
-                >
-                  <Award className="w-4 h-4" />
-                  Annual Awards Voting
-                  <ChevronRight className="w-4 h-4" />
-                </Link>
-              </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <Link
+                to={isCoordinator ? "/coordinator/awards" : "/admin/awards"}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-iris hover:bg-brand-iris/90 text-white font-semibold text-sm transition-all shadow-sm shrink-0"
+              >
+                <Award className="w-4 h-4" />
+                <span>Annual Awards Voting</span>
+                <ChevronRight className="w-4 h-4" />
+              </Link>
             </div>
           </div>
 
@@ -189,24 +188,29 @@ export const LeaderboardPage: React.FC = () => {
           {/* Filters & Search Toolbar */}
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              {/* Cell Filter Tabs */}
+              {/* Cell Filter Tabs (Dynamic from College Cells API) */}
               <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  { id: "ALL", label: "All Cells" },
-                  { id: "PLACEMENT", label: "Training & Placement" },
-                  { id: "ENTREPRENEURSHIP", label: "Entrepreneurship" },
-                  { id: "TECH", label: "Tech Club & Coding" },
-                ].map((cell) => (
+                <button
+                  onClick={() => setSelectedCellId("ALL")}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    selectedCellId === "ALL"
+                      ? "bg-brand-iris text-white shadow-sm"
+                      : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  All Cells
+                </button>
+                {cellsList.map((cell) => (
                   <button
-                    key={cell.id}
-                    onClick={() => setSelectedCell(cell.id)}
+                    key={cell.cellId}
+                    onClick={() => setSelectedCellId(cell.cellId)}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                      selectedCell === cell.id
-                        ? "bg-indigo-600 text-white shadow-sm"
+                      selectedCellId === cell.cellId
+                        ? "bg-brand-iris text-white shadow-sm"
                         : "bg-slate-100 hover:bg-slate-200 text-slate-600"
                     }`}
                   >
-                    {cell.label}
+                    {cell.name}
                   </button>
                 ))}
               </div>
@@ -238,10 +242,11 @@ export const LeaderboardPage: React.FC = () => {
                     className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
                     <option value="ALL">All Batches</option>
-                    <option value="2024">Class of 2024</option>
-                    <option value="2023">Class of 2023</option>
-                    <option value="2022">Class of 2022</option>
-                    <option value="2021">Class of 2021</option>
+                    {availableBatches.map((yr) => (
+                      <option key={yr} value={yr}>
+                        Class of {yr}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

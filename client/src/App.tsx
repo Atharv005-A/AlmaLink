@@ -108,6 +108,14 @@ export const App: React.FC = () => {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/admin/audit-logs"
+            element={
+              <ProtectedRoute allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN]}>
+                <AuditLogPage />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Module 3 & 4: Activity & Event Management (Cell Coordinator Workspace) */}
           <Route
@@ -141,7 +149,27 @@ export const App: React.FC = () => {
             }
           />
           <Route
+            path="/coordinator/activities/:id/match"
+            element={
+              <ProtectedRoute
+                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
+              >
+                <FindAndInvitePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/coordinator/activities/:id/invitations"
+            element={
+              <ProtectedRoute
+                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
+              >
+                <InvitationTrackingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/coordinator/activities/:id/invites"
             element={
               <ProtectedRoute
                 allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
@@ -201,7 +229,27 @@ export const App: React.FC = () => {
             }
           />
           <Route
+            path="/admin/activities/:id/match"
+            element={
+              <ProtectedRoute
+                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
+              >
+                <FindAndInvitePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/activities/:id/invitations"
+            element={
+              <ProtectedRoute
+                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
+              >
+                <InvitationTrackingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/activities/:id/invites"
             element={
               <ProtectedRoute
                 allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
@@ -222,6 +270,16 @@ export const App: React.FC = () => {
             }
           />
           <Route
+            path="/coordinator/activities/:id/attendance"
+            element={
+              <ProtectedRoute
+                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
+              >
+                <AttendanceRecordingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/coordinator/participation"
             element={
               <ProtectedRoute
@@ -233,6 +291,16 @@ export const App: React.FC = () => {
           />
           <Route
             path="/admin/activities/:id/participation"
+            element={
+              <ProtectedRoute
+                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
+              >
+                <AttendanceRecordingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/activities/:id/attendance"
             element={
               <ProtectedRoute
                 allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
@@ -381,14 +449,6 @@ export const App: React.FC = () => {
             element={
               <ProtectedRoute allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN]}>
                 <ReportsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/audit"
-            element={
-              <ProtectedRoute allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN]}>
-                <AuditLogPage />
               </ProtectedRoute>
             }
           />

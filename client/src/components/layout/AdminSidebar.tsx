@@ -125,6 +125,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
           href: "/admin/invitations",
           icon: Mail,
         },
+        {
+          id: "participation",
+          label: "Attendance & Points",
+          href: "/admin/participation",
+          icon: CheckCircle2,
+        },
         { id: "approvals", label: "Approvals", href: "/admin/verifications", icon: ShieldCheck },
         { id: "leaderboard", label: "Leaderboard", href: "/admin/leaderboard", icon: ListOrdered },
         { id: "awards", label: "Awards", href: "/admin/awards", icon: Award },

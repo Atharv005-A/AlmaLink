@@ -71,7 +71,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   };
 
   return (
-    <header className="h-14 bg-[#161D2C] border-b border-[#2A3448] px-6 sm:px-8 flex items-center justify-between sticky top-0 z-30">
+    <header className="h-14 shrink-0 bg-[#161D2C] border-b border-[#2A3448] px-6 sm:px-8 flex items-center justify-between sticky top-0 z-30">
       {/* Left: Breadcrumbs (Figma 3314:45305) */}
       <nav className="flex items-center gap-2 pl-10 lg:pl-0 text-sm">
         {breadcrumbs.map((b, i) => {
@@ -97,13 +97,14 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       {/* Right: Actions & User Pill (Figma 3314:45305) */}
       <div className="flex items-center gap-3">
         {/* Notification Bell */}
-        <button
+        <Link
+          to={isCoordinator ? "/coordinator/notifications" : "/admin/notifications"}
           title="Notifications"
           className="h-9 w-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[#B8BFD1] hover:text-white hover:bg-white/10 transition-colors relative"
         >
           <Bell className="h-4 w-4" />
           <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[#5D5FEF]" />
-        </button>
+        </Link>
 
         {/* Profile Pill */}
         <div className="h-9 px-3 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2.5">
