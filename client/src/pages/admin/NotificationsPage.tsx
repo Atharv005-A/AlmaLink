@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { notificationsApi } from "@/api/notifications.api";
-import { Bell, CheckCheck, Clock, CheckCircle2, Info, AlertTriangle } from "lucide-react";
+import { CheckCheck, Clock, CheckCircle2, Info, AlertTriangle } from "lucide-react";
 
 export const NotificationsPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -47,10 +47,6 @@ export const NotificationsPage: React.FC = () => {
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                <Bell className="h-4 w-4 text-brand-iris" />
-                <span>Alerts & Activity Updates</span>
-              </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
                 Notification Center
               </h1>

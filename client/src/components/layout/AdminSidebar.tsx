@@ -170,7 +170,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
 
   const sidebarContent = (
     <div className="w-[236px] bg-[#161D2C] text-white flex flex-col justify-between h-full min-h-screen py-5 px-4 border-r border-[#2A3448] flex-shrink-0">
-      {/* Brand Logo & College Staff Badge */}
+      {/* Brand Logo */}
       <div className="space-y-3">
         <Link to={homeHref} className="block px-2">
           <img
@@ -179,13 +179,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
             className="h-10 w-auto"
           />
         </Link>
-
-        {/* Figma Badge: INTERNAL ONLY · College staff */}
-        <div className="px-2">
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-[#5D5FEF]/20 text-[#8C8EFA] border border-[#5D5FEF]/30">
-            INTERNAL ONLY · College staff
-          </span>
-        </div>
 
         {/* Navigation Items (Figma Frame 3314:45305) */}
         <nav className="space-y-0.5 pt-2">
