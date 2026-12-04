@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { Home, Mail, User, Bell, Menu, X } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { authApi } from "@/api/auth.api";
+import { Home, Mail, User, Bell, Menu, X, LogOut } from "lucide-react";
 
 interface AlumniSidebarProps {
   activeNav?: "home" | "invitations" | "profile" | "notifications";
@@ -9,6 +10,7 @@ interface AlumniSidebarProps {
 export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   // Determine active item from prop or pathname
   const currentActive =
@@ -37,6 +39,20 @@ export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
       };
     }
   } catch {}
+
+  const getInitials = (name?: string) => {
+    if (!name) return "AD";
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
+
+  const handleLogout = async () => {
+    try {
+      await authApi.logout();
+    } catch {}
+    navigate("/login");
+  };
 
   const navItems = [
     { id: "home", label: "Home", href: "/alumni/home", icon: Home },
@@ -83,16 +99,33 @@ export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
         </nav>
       </div>
 
-      {/* Sidebar Footer with Privacy Assurance (Figma 3314:47367) */}
-      <div className="pt-6 border-t border-[#2A3448] px-2 space-y-3">
-        <p className="text-[11px] text-slate-400 leading-relaxed">
+      {/* Bottom Profile Footer Card matching Coordinator Sidebar */}
+      <div className="space-y-3">
+        <p className="text-[11px] text-[#71778A] px-2 leading-relaxed">
           Your profile and contribution records stay private.
         </p>
-        <div className="space-y-0.5">
-          <p className="text-xs font-semibold text-white truncate">{user.fullName}</p>
-          <p className="text-[11px] text-slate-400">
-            {user.program || "MCA"} · Class of {user.graduationYear || 2024}
-          </p>
+
+        <div className="pt-4 border-t border-[#2A3448] flex items-center justify-between gap-2 px-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-8 w-8 rounded-full bg-[#5D5FEF] text-white flex items-center justify-center font-bold text-xs shrink-0">
+              {getInitials(user.fullName)}
+            </div>
+            <div className="min-w-0 leading-tight">
+              <p className="text-xs font-semibold text-white truncate">
+                {user.fullName || "Aarav Deshmukh"}
+              </p>
+              <p className="text-[10px] text-[#71778A] truncate mt-0.5">
+                {user.program || "MCA"} · Class of {user.graduationYear || 2024}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={handleLogout}
+            title="Sign Out"
+            className="text-[#71778A] hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors shrink-0"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </div>
     </div>

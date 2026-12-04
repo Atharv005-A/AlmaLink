@@ -10,13 +10,9 @@ import { formatRelativeTime } from "@/lib/utils";
 
 interface NotificationBellProps {
   viewAllHref: string;
-  variant?: "admin" | "alumni";
 }
 
-export const NotificationBell: React.FC<NotificationBellProps> = ({
-  viewAllHref,
-  variant = "admin",
-}) => {
+export const NotificationBell: React.FC<NotificationBellProps> = ({ viewAllHref }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -41,9 +37,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
   }, [open]);
 
   const buttonClass =
-    variant === "admin"
-      ? "h-9 w-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[#B8BFD1] hover:text-white hover:bg-white/10 transition-colors relative"
-      : "text-slate-400 hover:text-white transition-colors relative p-1.5 rounded-lg hover:bg-white/10";
+    "h-9 w-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[#B8BFD1] hover:text-white hover:bg-white/10 transition-colors relative";
 
   const renderTypeIcon = (type: string) => {
     if (type === "SUCCESS") return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />;
