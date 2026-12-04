@@ -44,61 +44,73 @@ export async function getActivityCategories() {
   });
 }
 
-// ─── 2. List activities (scoped to coordinator's cell) ───────────────────────
-/**
- * Returns all activities for a given cell, optionally filtered by status.
- *
- * @param cellId   - The ID of the cell (coordinator is restricted to their own cell)
- * @param status   - Optional filter: DRAFT | PUBLISHED | ONGOING | COMPLETED
- */
-export async function getActivitiesByCell(cellId: number, status?: string) {
-  return prisma.activity.findMany({
+function formatActivityDTO(activity: any) {
+  const invitations = Array.isArray(activity.invitations) ? activity.invitations : [];
+  const participations = Array.isArray(activity.participations) ? activity.participations : [];
+  const acceptedCount = invitations.filter((i: any) => i.status === "ACCEPTED").length;
+  const attendedCount = participations.filter((p: any) => p.attended).length;
+
+  return {
+    activityId: activity.activityId,
+    cellId: activity.cellId,
+    cellName: activity.cell?.name ?? undefined,
+    cellCode: activity.cell?.code ?? undefined,
+    categoryId: activity.categoryId,
+    categoryName: activity.category?.name ?? undefined,
+    createdBy: activity.createdBy,
+    createdByName: activity.creator?.fullName ?? undefined,
+    title: activity.title,
+    description: activity.description,
+    requiredExpertise: Array.isArray(activity.requiredExpertise) ? activity.requiredExpertise : [],
+    startAt: activity.startAt instanceof Date ? activity.startAt.toISOString() : activity.startAt,
+    endAt: activity.endAt instanceof Date ? activity.endAt.toISOString() : activity.endAt,
+    venue: activity.venue,
+    meetingLink: activity.meetingLink,
+    pointsWeight: activity.pointsWeight,
+    status: activity.status,
+    invitedCount: activity._count?.invitations ?? invitations.length,
+    acceptedCount,
+    attendedCount,
+  };
+}
+
+const activityInclude = {
+  cell: { select: { cellId: true, name: true, code: true } },
+  category: { select: { categoryId: true, name: true } },
+  creator: { select: { userId: true, fullName: true } },
+  invitations: { select: { status: true } },
+  participations: { select: { attended: true } },
+  _count: {
+    select: { invitations: true, participations: true },
+  },
+};
+
+// ─── 2. List activities (scoped to cell or all cells for Admin) ───────────────
+export async function getActivitiesByCell(cellId?: number, status?: string) {
+  const rows = await prisma.activity.findMany({
     where: {
-      cellId,
-      // Only apply the status filter if one was provided
+      ...(cellId ? { cellId } : {}),
       ...(status ? { status } : {}),
     },
-    include: {
-      // Pull in the category name (e.g. "Guest Lecture") for display
-      category: { select: { categoryId: true, name: true } },
-      // Pull in creator name for the "Created by" column
-      creator: { select: { userId: true, fullName: true } },
-      // Count how many alumni have been invited
-      _count: {
-        select: { invitations: true, participations: true },
-      },
-    },
+    include: activityInclude,
     orderBy: { createdAt: "desc" },
   });
+
+  return rows.map(formatActivityDTO);
 }
 
 // ─── 3. Get a single activity by ID ──────────────────────────────────────────
-/**
- * Fetches one activity with full details.
- * Used on the activity detail / edit page.
- */
 export async function getActivityById(activityId: number) {
-  return prisma.activity.findUnique({
+  const row = await prisma.activity.findUnique({
     where: { activityId },
-    include: {
-      category: true,
-      creator: { select: { userId: true, fullName: true, email: true } },
-      cell: { select: { cellId: true, name: true, code: true } },
-      _count: { select: { invitations: true, participations: true } },
-    },
+    include: activityInclude,
   });
+  return row ? formatActivityDTO(row) : null;
 }
 
 // ─── 4. Create a new activity ─────────────────────────────────────────────────
-/**
- * Creates an activity in DRAFT status.
- * The coordinator can then review it and Publish when ready.
- *
- * @param data       - Validated input from createActivitySchema (Zod)
- * @param createdBy  - The userId of the coordinator creating this activity
- */
 export async function createActivity(data: CreateActivityInput, createdBy: number) {
-  return prisma.activity.create({
+  const row = await prisma.activity.create({
     data: {
       cellId: data.cellId,
       categoryId: data.categoryId,
@@ -113,11 +125,9 @@ export async function createActivity(data: CreateActivityInput, createdBy: numbe
       pointsWeight: data.pointsWeight ?? 10,
       status: "DRAFT", // Always starts as DRAFT
     },
-    include: {
-      category: { select: { categoryId: true, name: true } },
-      creator: { select: { userId: true, fullName: true } },
-    },
+    include: activityInclude,
   });
+  return formatActivityDTO(row);
 }
 
 // ─── 5. Update activity status (lifecycle transitions) ───────────────────────

@@ -5,6 +5,9 @@ export interface InvitationDTO {
   activityId: number;
   activityTitle?: string;
   cellName?: string;
+  venue?: string;
+  startAt?: string;
+  pointsWeight?: number;
   alumniId: number;
   alumniName?: string;
   alumniEmail?: string;

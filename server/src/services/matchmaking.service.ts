@@ -76,10 +76,13 @@ export async function getMatchRecommendations(activityId: number): Promise<Activ
       fullName: alumnus.user.fullName,
       organization: alumnus.organization,
       designation: alumnus.designation,
+      program: alumnus.program,
       graduationYear: alumnus.graduationYear,
+      skills: rawSkills,
       matchedTags: matchedOriginalTags,
       totalRequiredTags: totalRequired,
       matchPercentage,
+      availability: alumnus.availability,
       isAvailable: Boolean(alumnus.availability),
     };
   });
@@ -129,9 +132,18 @@ export async function bulkDispatchInvitations(
 
 // ─── 3. Get Invitations for a specific Activity (Coordinator Tracking) ───────
 export async function getActivityInvitations(activityId: number) {
-  return prisma.invitation.findMany({
+  const rows = await prisma.invitation.findMany({
     where: { activityId },
     include: {
+      activity: {
+        select: {
+          title: true,
+          venue: true,
+          startAt: true,
+          pointsWeight: true,
+          cell: { select: { name: true } },
+        },
+      },
       alumni: {
         include: {
           user: {
@@ -146,6 +158,28 @@ export async function getActivityInvitations(activityId: number) {
     },
     orderBy: { sentAt: "desc" },
   });
+
+  return rows.map((inv) => ({
+    invitationId: inv.invitationId,
+    activityId: inv.activityId,
+    activityTitle: inv.activity.title,
+    cellName: inv.activity.cell?.name,
+    venue: inv.activity.venue,
+    startAt: inv.activity.startAt.toISOString(),
+    pointsWeight: inv.activity.pointsWeight,
+    alumniId: inv.alumniId,
+    alumniName: inv.alumni.user.fullName,
+    alumniEmail: inv.alumni.user.email,
+    sentBy: inv.sentBy,
+    expectedRole: inv.expectedRole,
+    responseDeadline: inv.responseDeadline.toISOString().split("T")[0],
+    responseNote: inv.responseNote,
+    sentViaEmail: inv.sentViaEmail,
+    sentViaWhatsapp: inv.sentViaWhatsapp,
+    status: inv.status,
+    sentAt: inv.sentAt.toISOString(),
+    respondedAt: inv.respondedAt ? inv.respondedAt.toISOString() : null,
+  }));
 }
 
 // ─── 4. Get Invitations for Logged-In Alumnus (Alumni Portal) ─────────────────
@@ -158,7 +192,7 @@ export async function getAlumniInvitations(userId: number) {
     return [];
   }
 
-  return prisma.invitation.findMany({
+  const rows = await prisma.invitation.findMany({
     where: { alumniId: profile.alumniId },
     include: {
       activity: {
@@ -170,6 +204,26 @@ export async function getAlumniInvitations(userId: number) {
     },
     orderBy: { sentAt: "desc" },
   });
+
+  return rows.map((inv) => ({
+    invitationId: inv.invitationId,
+    activityId: inv.activityId,
+    activityTitle: inv.activity.title,
+    cellName: inv.activity.cell?.name,
+    venue: inv.activity.venue,
+    startAt: inv.activity.startAt.toISOString(),
+    pointsWeight: inv.activity.pointsWeight,
+    alumniId: inv.alumniId,
+    sentBy: inv.sentBy,
+    expectedRole: inv.expectedRole,
+    responseDeadline: inv.responseDeadline.toISOString().split("T")[0],
+    responseNote: inv.responseNote,
+    sentViaEmail: inv.sentViaEmail,
+    sentViaWhatsapp: inv.sentViaWhatsapp,
+    status: inv.status,
+    sentAt: inv.sentAt.toISOString(),
+    respondedAt: inv.respondedAt ? inv.respondedAt.toISOString() : null,
+  }));
 }
 
 // ─── 5. Record Alumni RSVP (Accept or Decline) ────────────────────────────────

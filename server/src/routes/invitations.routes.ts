@@ -29,7 +29,7 @@ router.get(
 // POST /api/invitations/dispatch
 router.post(
   "/dispatch",
-  requireRole(Role.CELL_COORDINATOR),
+  requireRole(Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
   validateBody(bulkDispatchInvitationsSchema),
   InvitationsController.dispatch
 );
@@ -54,7 +54,7 @@ router.get(
 // PATCH /api/invitations/:id/rsvp
 router.patch(
   "/:id/rsvp",
-  requireRole(Role.ALUMNI),
+  requireRole(Role.ALUMNI, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
   validateBody(rsvpInvitationSchema),
   InvitationsController.submitRsvp
 );

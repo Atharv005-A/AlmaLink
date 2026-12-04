@@ -28,9 +28,12 @@ export interface ActivityMatchScore {
   fullName: string;
   organization?: string | null;
   designation?: string | null;
+  program?: string;
   graduationYear: number;
+  skills?: string[];
   matchedTags: string[];
   totalRequiredTags: number;
   matchPercentage: number;
+  availability?: string | null;
   isAvailable: boolean;
 }

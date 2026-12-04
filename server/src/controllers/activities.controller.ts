@@ -43,10 +43,13 @@ export async function listCategories(req: Request, res: Response): Promise<void>
  */
 export async function listActivities(req: Request, res: Response): Promise<void> {
   try {
-    // Parse cellId from query string; fall back to the coordinator's own cell
-    const cellId = parseInt(req.query.cellId as string, 10) || req.user?.cellId;
+    const parsedQueryCellId = req.query.cellId
+      ? parseInt(req.query.cellId as string, 10)
+      : undefined;
+    const isAdmin = req.user?.role === "SUPER_ADMIN" || req.user?.role === "COLLEGE_ADMIN";
+    const cellId = parsedQueryCellId || req.user?.cellId || undefined;
 
-    if (!cellId) {
+    if (!cellId && !isAdmin) {
       res.status(400).json({ status: "fail", message: "cellId is required." });
       return;
     }
