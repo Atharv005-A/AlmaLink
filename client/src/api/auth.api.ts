@@ -4,6 +4,7 @@ import {
   AlumniRegisterInput,
   ForgotPasswordInput,
   ResetPasswordInput,
+  StaffOnboardingInput,
   UserSession,
   Role,
   UserStatus,
@@ -140,10 +141,13 @@ export const authApi = {
       const res = await apiClient.post<AuthResponse>("/auth/login", credentials);
       return res.data.data;
     } catch (err: unknown) {
-      // Offline fallback: when backend server is not running
+      // Offline fallback ONLY when backend server is unreachable (never bypass real 401/403 auth errors)
+      const apiErr = err as Error & { status?: number; isNetworkError?: boolean };
+      const isServerUnreachable =
+        apiErr.isNetworkError || (apiErr.status !== undefined && apiErr.status >= 502);
       const email = credentials.email.toLowerCase().trim();
       const demo = DEMO_ACCOUNTS[email];
-      if (demo) {
+      if (isServerUnreachable && demo) {
         return demo;
       }
       throw err;
@@ -179,6 +183,11 @@ export const authApi = {
     return res.data.message;
   },
 
+  completeStaffOnboarding: async (data: StaffOnboardingInput): Promise<string> => {
+    const res = await apiClient.post<{ message: string }>("/auth/onboarding/complete", data);
+    return res.data.message;
+  },
+
   verifyInvitation: async (
     token: string
   ): Promise<{
@@ -187,6 +196,7 @@ export const authApi = {
     role: string;
     assignedCell: string;
     cellCode: string;
+    alreadyActivated?: boolean;
   }> => {
     const res = await apiClient.get<{
       status: string;
@@ -196,6 +206,7 @@ export const authApi = {
         role: string;
         assignedCell: string;
         cellCode: string;
+        alreadyActivated?: boolean;
       };
     }>(`/auth/invitation/${token}`);
     return res.data.data;

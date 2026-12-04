@@ -75,6 +75,18 @@ export const RegistrationPendingPage: React.FC = () => {
         if (res.verificationNote) {
           setVerificationNote(res.verificationNote);
         }
+        try {
+          const raw = localStorage.getItem("almalink_user");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed.email?.toLowerCase() === res.email?.toLowerCase()) {
+              localStorage.setItem(
+                "almalink_user",
+                JSON.stringify({ ...parsed, alumniVerificationStatus: res.verificationStatus })
+              );
+            }
+          }
+        } catch {}
       }
     } catch {
       // Ignore polling errors
@@ -204,6 +216,20 @@ export const RegistrationPendingPage: React.FC = () => {
                   <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
                     {verificationNote ||
                       "Please contact alumni@imcc.mespune.in to verify your details."}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* REAL-TIME REJECTED BANNER */}
+            {verificationStatus === "REJECTED" && (
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs sm:text-sm flex items-start gap-3">
+                <AlertCircle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-rose-950">Registration Not Approved</p>
+                  <p className="text-xs text-rose-800 mt-0.5 leading-relaxed">
+                    {verificationNote ||
+                      "Your details could not be matched with college records. Contact alumni@imcc.mespune.in."}
                   </p>
                 </div>
               </div>

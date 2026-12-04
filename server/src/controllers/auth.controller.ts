@@ -7,6 +7,7 @@ import {
   AlumniRegisterInput,
   ForgotPasswordInput,
   ResetPasswordInput,
+  StaffOnboardingInput,
   UserSession,
   Role,
   UserStatus,
@@ -160,7 +161,9 @@ export class AuthController {
    */
   static async login(req: Request, res: Response): Promise<void> {
     try {
-      const { email, password }: LoginInput = req.body;
+      const { email, password, rememberMe }: LoginInput = req.body;
+      const clientIp =
+        (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || "127.0.0.1";
 
       // 1. Fetch user by email including role and coordinator info
       const user = await prisma.user.findUnique({
@@ -182,7 +185,7 @@ export class AuthController {
         return;
       }
 
-      // 2. Check if account is archived
+      // 2. Check account status before verifying credentials
       if (user.status === "ARCHIVED") {
         res.status(403).json({
           status: "fail",
@@ -191,9 +194,39 @@ export class AuthController {
         return;
       }
 
+      if (user.status === "INACTIVE") {
+        res.status(403).json({
+          status: "fail",
+          message: "This account has been deactivated. Please contact IMCC college administration.",
+        });
+        return;
+      }
+
+      if (user.status === "INVITED") {
+        res.status(403).json({
+          status: "fail",
+          message:
+            "Your staff account is pending activation. Please complete setup using your invitation email.",
+        });
+        return;
+      }
+
       // 3. Verify password hash
       const isPasswordValid = await AuthService.comparePassword(password, user.passwordHash);
       if (!isPasswordValid) {
+        await prisma.auditLog
+          .create({
+            data: {
+              userId: user.userId,
+              action: AuditAction.LOGIN_FAILURE,
+              entityType: "User",
+              entityId: user.userId,
+              details: JSON.stringify({ email: user.email, reason: "Invalid password" }),
+              ipAddress: clientIp.slice(0, 45),
+            },
+          })
+          .catch(() => {});
+
         res.status(401).json({
           status: "fail",
           message: "Invalid email or password.",
@@ -205,16 +238,35 @@ export class AuthController {
       const userRole = user.role.name as Role;
       const cellId = user.cellCoordinator?.cellId || null;
 
-      // 5. Generate signed JWT token
-      const token = AuthService.generateToken({
-        userId: user.userId,
-        email: user.email,
-        role: userRole,
-        cellId,
-      });
+      // 5. Generate signed JWT token (extended lifetime when Remember Me is selected)
+      const tokenExpiry = rememberMe ? "30d" : "1d";
+      const cookieMaxAgeMs = rememberMe ? 30 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+
+      const token = AuthService.generateToken(
+        {
+          userId: user.userId,
+          email: user.email,
+          role: userRole,
+          cellId,
+        },
+        tokenExpiry
+      );
 
       // 6. Set HTTP-only cookie
-      AuthService.setAuthCookie(res, token);
+      AuthService.setAuthCookie(res, token, cookieMaxAgeMs);
+
+      await prisma.auditLog
+        .create({
+          data: {
+            userId: user.userId,
+            action: AuditAction.LOGIN_SUCCESS,
+            entityType: "User",
+            entityId: user.userId,
+            details: JSON.stringify({ role: userRole, rememberMe: Boolean(rememberMe) }),
+            ipAddress: clientIp.slice(0, 45),
+          },
+        })
+        .catch(() => {});
 
       // 7. Format clean session DTO
       const session: UserSession = {
@@ -344,12 +396,12 @@ export class AuthController {
       }
 
       const resetToken = AuthService.generateTemporaryToken(
-        { userId: user.userId, email: user.email },
+        { userId: user.userId, email: user.email, purpose: "password_reset" },
         "1h"
       );
 
-      // Construct reset link dynamically adapting to client origin (localhost:5174 in dev or custom domain in prod)
-      const clientOrigin = req.headers.origin || process.env.CLIENT_URL || "http://localhost:5174";
+      // Construct reset link dynamically adapting to client origin
+      const clientOrigin = req.headers.origin || process.env.CLIENT_URL || "http://localhost:5173";
       const resetLink = `${clientOrigin}/reset-password?token=${resetToken}`;
       console.log(`[DEV] Password reset link for ${email}: ${resetLink}`);
 
@@ -413,14 +465,30 @@ export class AuthController {
         return;
       }
 
+      if (user.status === "ARCHIVED" || user.status === "INACTIVE") {
+        res.status(403).json({
+          status: "fail",
+          message: "This staff invitation has been revoked or deactivated.",
+        });
+        return;
+      }
+
+      const roleDisplay =
+        user.role.name === Role.SUPER_ADMIN
+          ? "Super Administrator"
+          : user.role.name === Role.COLLEGE_ADMIN
+            ? "College Administrator"
+            : "Cell Coordinator";
+
       res.status(200).json({
         status: "success",
         data: {
           fullName: user.fullName,
           email: user.email,
-          role: "Cell Coordinator",
+          role: roleDisplay,
           assignedCell: user.cellCoordinator?.cell?.name || "General Academic Cell",
           cellCode: user.cellCoordinator?.cell?.code || "GENERAL",
+          alreadyActivated: user.status === "ACTIVE",
         },
       });
     } catch (err: any) {
@@ -433,6 +501,117 @@ export class AuthController {
   }
 
   /**
+   * Shared helper: validates a recovery/onboarding JWT and ensures target account is active/usable.
+   */
+  private static async resolveTokenTargetUser(
+    token: string,
+    res: Response,
+    invalidTokenMessage: string
+  ) {
+    const decoded = AuthService.verifyToken(token) as {
+      userId: number;
+      email: string;
+      purpose?: string;
+    } | null;
+
+    if (!decoded || !decoded.userId) {
+      res.status(400).json({ status: "fail", message: invalidTokenMessage });
+      return null;
+    }
+
+    const existing = await prisma.user.findUnique({ where: { userId: decoded.userId } });
+    if (!existing) {
+      res.status(404).json({ status: "fail", message: "Account not found." });
+      return null;
+    }
+
+    if (existing.status === "ARCHIVED" || existing.status === "INACTIVE") {
+      res.status(403).json({
+        status: "fail",
+        message: "This account has been deactivated or archived. Please contact administration.",
+      });
+      return null;
+    }
+
+    return { existing, decoded };
+  }
+
+  /**
+   * POST /api/auth/onboarding/complete
+   * Sets initial password for invited staff and activates account status
+   */
+  static async completeStaffOnboarding(req: Request, res: Response): Promise<void> {
+    try {
+      const { token, password }: StaffOnboardingInput = req.body;
+      const clientIp =
+        (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || "127.0.0.1";
+
+      const resolved = await AuthController.resolveTokenTargetUser(
+        token,
+        res,
+        "This onboarding link is invalid or has expired."
+      );
+      if (!resolved) return;
+
+      const { existing, decoded } = resolved;
+
+      if (decoded.purpose === "password_reset") {
+        res.status(400).json({
+          status: "fail",
+          message: "Invalid token type for staff onboarding.",
+        });
+        return;
+      }
+
+      if (existing.status !== "INVITED") {
+        res.status(409).json({
+          status: "fail",
+          message: "This staff invitation has already been used. Please sign in directly.",
+        });
+        return;
+      }
+
+      const newHash = await AuthService.hashPassword(password);
+
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { userId: existing.userId },
+          data: {
+            passwordHash: newHash,
+            status: "ACTIVE",
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            userId: existing.userId,
+            action: AuditAction.ROLE_CHANGED,
+            entityType: "User",
+            entityId: existing.userId,
+            details: JSON.stringify({
+              event: "STAFF_ONBOARDING_COMPLETED",
+              previousStatus: existing.status,
+              newStatus: "ACTIVE",
+            }),
+            ipAddress: clientIp.slice(0, 45),
+          },
+        });
+      });
+
+      res.status(200).json({
+        status: "success",
+        message: "Staff account activated successfully. You may now sign in.",
+      });
+    } catch (err: any) {
+      console.error("[AUTH STAFF ONBOARDING ERROR]:", err);
+      res.status(500).json({
+        status: "error",
+        message: "Failed to activate staff account.",
+      });
+    }
+  }
+
+  /**
    * POST /api/auth/reset-password
    * Sets new password using a validated recovery token
    */
@@ -440,20 +619,22 @@ export class AuthController {
     try {
       const { token, password }: ResetPasswordInput = req.body;
 
-      const decoded = AuthService.verifyToken(token) as { userId: number; email: string } | null;
-      if (!decoded || !decoded.userId) {
-        res.status(400).json({
-          status: "fail",
-          message: "Password reset link is invalid or has expired.",
-        });
-        return;
-      }
+      const resolved = await AuthController.resolveTokenTargetUser(
+        token,
+        res,
+        "Password reset link is invalid or has expired."
+      );
+      if (!resolved) return;
 
+      const { existing } = resolved;
       const newHash = await AuthService.hashPassword(password);
 
       await prisma.user.update({
-        where: { userId: decoded.userId },
-        data: { passwordHash: newHash },
+        where: { userId: existing.userId },
+        data: {
+          passwordHash: newHash,
+          ...(existing.status === "INVITED" ? { status: "ACTIVE" } : {}),
+        },
       });
 
       res.status(200).json({

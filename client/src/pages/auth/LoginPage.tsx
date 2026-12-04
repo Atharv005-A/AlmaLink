@@ -37,7 +37,13 @@ export const LoginPage: React.FC = () => {
 
       if (response.token) {
         localStorage.setItem("almalink_token", response.token);
-        localStorage.setItem("almalink_user", JSON.stringify(user));
+        localStorage.setItem(
+          "almalink_user",
+          JSON.stringify({
+            ...user,
+            alumniVerificationStatus: response.alumniVerificationStatus ?? null,
+          })
+        );
       }
 
       // Role-based automatic redirection
@@ -46,8 +52,10 @@ export const LoginPage: React.FC = () => {
       } else if (user.role === Role.CELL_COORDINATOR) {
         navigate("/coordinator/dashboard");
       } else if (user.role === Role.ALUMNI) {
-        if (response.alumniVerificationStatus === "PENDING") {
-          navigate("/alumni/pending");
+        if (response.alumniVerificationStatus !== "VERIFIED") {
+          navigate("/alumni/pending", {
+            state: { fullName: user.fullName, email: user.email },
+          });
         } else {
           navigate("/alumni/home");
         }
