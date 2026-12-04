@@ -4,6 +4,7 @@ import {
   alumniRegisterSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  staffOnboardingSchema,
   indianPhoneRegex,
 } from "../shared/src/schemas/auth.schema.js";
 
@@ -37,6 +38,27 @@ describe("Authentication & Registration Schemas (Module 1 & 2)", () => {
       };
       const result = loginSchema.safeParse(invalid);
       expect(result.success).toBe(false);
+    });
+
+    it("should default rememberMe to false and preserve explicit true", () => {
+      const withoutRemember = loginSchema.safeParse({
+        email: "admin@imcc.mespune.in",
+        password: "SecretPassword123",
+      });
+      expect(withoutRemember.success).toBe(true);
+      if (withoutRemember.success) {
+        expect(withoutRemember.data.rememberMe).toBe(false);
+      }
+
+      const withRemember = loginSchema.safeParse({
+        email: "admin@imcc.mespune.in",
+        password: "SecretPassword123",
+        rememberMe: true,
+      });
+      expect(withRemember.success).toBe(true);
+      if (withRemember.success) {
+        expect(withRemember.data.rememberMe).toBe(true);
+      }
     });
   });
 
@@ -112,7 +134,7 @@ describe("Authentication & Registration Schemas (Module 1 & 2)", () => {
     });
   });
 
-  describe("forgotPasswordSchema & resetPasswordSchema", () => {
+  describe("forgotPasswordSchema, resetPasswordSchema & staffOnboardingSchema", () => {
     it("should accept valid email for reset password request", () => {
       const result = forgotPasswordSchema.safeParse({ email: "student@imcc.mespune.in" });
       expect(result.success).toBe(true);
@@ -124,6 +146,26 @@ describe("Authentication & Registration Schemas (Module 1 & 2)", () => {
         password: "NewPassword2026",
       });
       expect(result.success).toBe(true);
+    });
+
+    it("should enforce token and password complexity for staff onboarding", () => {
+      const valid = staffOnboardingSchema.safeParse({
+        token: "staff-invite-token-abc",
+        password: "StaffPassword1",
+      });
+      expect(valid.success).toBe(true);
+
+      const weak = staffOnboardingSchema.safeParse({
+        token: "staff-invite-token-abc",
+        password: "weakpassword",
+      });
+      expect(weak.success).toBe(false);
+
+      const missingToken = staffOnboardingSchema.safeParse({
+        token: "",
+        password: "StaffPassword1",
+      });
+      expect(missingToken.success).toBe(false);
     });
   });
 });

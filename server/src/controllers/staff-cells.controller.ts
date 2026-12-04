@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../config/prisma.js";
 import { EmailService } from "../services/email.service.js";
 import { AuthService } from "../services/auth.service.js";
+import { NotificationService } from "../services/notification.service.js";
 import {
   Role,
   AuditAction,
@@ -291,6 +292,14 @@ export class StaffCellsController {
           })
           .catch(() => {});
       }
+
+      await NotificationService.createNotification({
+        userId,
+        title: "Cell Assignment Updated",
+        message: `You have been assigned as coordinator for ${assignment.cell.name}.`,
+        type: "INFO",
+        link: "/coordinator/dashboard",
+      }).catch(() => {});
 
       res.status(200).json({
         status: "success",

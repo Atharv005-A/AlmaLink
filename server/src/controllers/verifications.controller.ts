@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { prisma } from "../config/prisma.js";
 import { EmailService } from "../services/email.service.js";
+import { NotificationService } from "../services/notification.service.js";
 import { AuditAction } from "@almalink/shared";
 
 export class VerificationsController {
@@ -293,6 +294,18 @@ export class VerificationsController {
             },
           });
         }
+
+        await NotificationService.createNotification(
+          {
+            userId: existing.userId,
+            title: "Registration Verified & Approved",
+            message:
+              "College administration verified your academic records. Complete your profile to start receiving activity invitations.",
+            type: "SUCCESS",
+            link: "/alumni/profile",
+          },
+          tx
+        );
       });
 
       // Send approval email
@@ -370,6 +383,17 @@ export class VerificationsController {
             },
           });
         }
+
+        await NotificationService.createNotification(
+          {
+            userId: existing.userId,
+            title: "Verification Changes Requested",
+            message: message.trim(),
+            type: "WARNING",
+            link: "/alumni/pending",
+          },
+          tx
+        );
       });
 
       EmailService.sendAlumniChangesRequestedEmail(
@@ -454,6 +478,17 @@ export class VerificationsController {
             },
           });
         }
+
+        await NotificationService.createNotification(
+          {
+            userId: existing.userId,
+            title: "Registration Not Approved",
+            message: reason.trim(),
+            type: "WARNING",
+            link: "/alumni/pending",
+          },
+          tx
+        );
       });
 
       EmailService.sendAlumniRejectedEmail(

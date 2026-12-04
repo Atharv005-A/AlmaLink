@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { prisma } from "../config/prisma.js";
+import { NotificationService } from "../services/notification.service.js";
 import { AuditAction, Role } from "@almalink/shared";
 
 export class AlumniController {
@@ -189,6 +190,20 @@ export class AlumniController {
             ipAddress: clientIp.slice(0, 45),
           },
         });
+
+        if (!existing.profileCompleted) {
+          await NotificationService.createNotification(
+            {
+              userId,
+              title: "Profile Completed",
+              message:
+                "Your professional details and expertise tags are now active for IMCC event matchmaking.",
+              type: "SUCCESS",
+              link: "/alumni/home",
+            },
+            tx
+          );
+        }
 
         return newProfile;
       });

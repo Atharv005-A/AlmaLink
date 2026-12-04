@@ -25,14 +25,17 @@ export class AuthService {
   /**
    * Mints a signed JWT containing identity and role data
    */
-  static generateToken(payload: {
-    userId: number;
-    email: string;
-    role: Role;
-    cellId?: number | null;
-  }): string {
+  static generateToken(
+    payload: {
+      userId: number;
+      email: string;
+      role: Role;
+      cellId?: number | null;
+    },
+    expiresIn: SignOptions["expiresIn"] = TOKEN_EXPIRY
+  ): string {
     return jwt.sign(payload, JWT_SECRET, {
-      expiresIn: TOKEN_EXPIRY,
+      expiresIn,
     });
   }
 
@@ -58,14 +61,19 @@ export class AuthService {
   }
 
   /**
-   * Sets a tamper-proof HTTP-only cookie in the user's browser
+   * Sets a tamper-proof HTTP-only cookie in the user's browser.
+   * When maxAgeMs is null, omits maxAge to issue a browser-session cookie.
    */
-  static setAuthCookie(res: Response, token: string): void {
+  static setAuthCookie(
+    res: Response,
+    token: string,
+    maxAgeMs: number | null = 7 * 24 * 60 * 60 * 1000
+  ): void {
     res.cookie(AUTH_COOKIE_NAME, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      ...(maxAgeMs !== null ? { maxAge: maxAgeMs } : {}),
     });
   }
 
