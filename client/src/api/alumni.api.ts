@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import { updateStoredUser } from "@/lib/auth-storage";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export interface AlumniProfileData {
@@ -114,16 +115,12 @@ export const useUpdateAlumniProfile = () => {
     onSuccess: (updated) => {
       queryClient.setQueryData(ALUMNI_PROFILE_QUERY_KEY, updated);
       queryClient.invalidateQueries({ queryKey: ALUMNI_DASHBOARD_QUERY_KEY });
-      // Update local storage user if name/phone changed
-      try {
-        const raw = localStorage.getItem("almalink_user");
-        if (raw) {
-          const user = JSON.parse(raw);
-          user.fullName = updated.fullName;
-          user.phone = updated.phone;
-          localStorage.setItem("almalink_user", JSON.stringify(user));
-        }
-      } catch {}
+      // Update stored user metadata if name/phone changed
+      updateStoredUser((user) => ({
+        ...user,
+        fullName: updated.fullName,
+        phone: updated.phone,
+      }));
     },
   });
 };

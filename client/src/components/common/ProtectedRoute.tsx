@@ -1,6 +1,7 @@
 import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { Role } from "@almalink/shared";
+import { clearAuthSession, getAuthToken, getStoredUser } from "@/lib/auth-storage";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -10,19 +11,29 @@ interface ProtectedRouteProps {
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
   const location = useLocation();
 
-  let user: { role?: Role; fullName?: string; email?: string } | null = null;
-  const token = localStorage.getItem("almalink_token");
+  const token = getAuthToken();
+  const user = getStoredUser<{
+    role?: Role;
+    fullName?: string;
+    email?: string;
+    alumniVerificationStatus?: string | null;
+  }>();
 
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {
-    user = null;
+  // 1. If no active session or token, clear stale user metadata and redirect to login
+  if (!token || !user) {
+    if (!token) {
+      clearAuthSession();
+    }
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  // 1. If no session or token, redirect to login
-  if (!token || !user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+  // Restrict unverified alumni strictly to the pending notice screen
+  if (
+    user.role === Role.ALUMNI &&
+    user.alumniVerificationStatus &&
+    user.alumniVerificationStatus !== "VERIFIED"
+  ) {
+    return <Navigate to="/alumni/pending" replace />;
   }
 
   // 2. If route has role restrictions and current user role is not permitted

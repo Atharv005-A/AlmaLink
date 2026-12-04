@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getAuthToken } from "@/lib/auth-storage";
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "/api",
@@ -8,10 +9,10 @@ export const apiClient = axios.create({
   },
 });
 
-// Request Interceptor: Attach Authorization Bearer token from localStorage as fallback
+// Request Interceptor: Attach Authorization Bearer token from active storage as fallback
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("almalink_token");
+    const token = getAuthToken();
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -26,7 +27,13 @@ apiClient.interceptors.response.use(
   (error) => {
     const message =
       error.response?.data?.message || error.message || "An unexpected network error occurred.";
-    return Promise.reject(new Error(message));
+    const apiError = new Error(message) as Error & {
+      status?: number;
+      isNetworkError?: boolean;
+    };
+    apiError.status = error.response?.status;
+    apiError.isNetworkError = !error.response;
+    return Promise.reject(apiError);
   }
 );
 

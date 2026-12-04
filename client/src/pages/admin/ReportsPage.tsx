@@ -3,16 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { reportsApi } from "@/api/reports.api";
-import {
-  BarChart3,
-  Users,
-  Calendar,
-  Award,
-  Download,
-  CheckCircle2,
-  TrendingUp,
-  Building,
-} from "lucide-react";
+import { Users, Calendar, Award, Download, CheckCircle2, TrendingUp, Building } from "lucide-react";
 
 export const ReportsPage: React.FC = () => {
   const { data, isLoading } = useQuery({
@@ -38,10 +29,6 @@ export const ReportsPage: React.FC = () => {
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                <BarChart3 className="h-4 w-4 text-brand-iris" />
-                <span>NAAC & Accreditation Analytics</span>
-              </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
                 Institutional Engagement Reports
               </h1>

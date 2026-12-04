@@ -43,6 +43,8 @@ export const StaffOnboardingPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [alreadyActivated, setAlreadyActivated] = useState(false);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(Boolean(token));
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -53,23 +55,38 @@ export const StaffOnboardingPage: React.FC = () => {
     assignedCell: string;
     cellCode: string;
     role: string;
-  }>({
-    fullName: "Prof. Meera Kulkarni",
-    email: "meera.tech@imcc.mespune.in",
-    assignedCell: "Technical & Co-curricular Cell",
-    cellCode: "TECH",
-    role: "Cell Coordinator",
-  });
+  }>(() =>
+    token
+      ? {
+          fullName: "Loading invitation...",
+          email: "",
+          assignedCell: "Verifying assigned cell...",
+          cellCode: "",
+          role: "Staff",
+        }
+      : {
+          fullName: "Prof. Meera Kulkarni",
+          email: "meera.tech@imcc.mespune.in",
+          assignedCell: "Technical & Co-curricular Cell",
+          cellCode: "TECH",
+          role: "Cell Coordinator",
+        }
+  );
 
   useEffect(() => {
     if (!token) return;
+    setIsLoadingDetails(true);
     authApi
       .verifyInvitation(token)
       .then((data) => {
         setStaffDetails(data);
+        setAlreadyActivated(Boolean(data.alreadyActivated));
       })
       .catch((err) => {
         setServerError(err.message || "Invalid or expired invitation token.");
+      })
+      .finally(() => {
+        setIsLoadingDetails(false);
       });
   }, [token]);
 
@@ -100,7 +117,7 @@ export const StaffOnboardingPage: React.FC = () => {
     setServerError(null);
 
     try {
-      await authApi.resetPassword({
+      await authApi.completeStaffOnboarding({
         token,
         password: data.password,
       });
@@ -275,6 +292,19 @@ export const StaffOnboardingPage: React.FC = () => {
                 </div>
               )}
 
+              {/* Already Activated Notice Banner */}
+              {alreadyActivated && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between gap-2 shadow-xs">
+                  <span>
+                    This staff invitation has already been activated. Sign in directly or use Forgot
+                    password if needed.
+                  </span>
+                  <Link to="/login" className="font-semibold text-emerald-900 underline shrink-0">
+                    Sign in
+                  </Link>
+                </div>
+              )}
+
               {/* Server Error Banner */}
               {serverError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center gap-2 shadow-xs">
@@ -355,7 +385,7 @@ export const StaffOnboardingPage: React.FC = () => {
                   <div className="pt-1">
                     <Button
                       type="submit"
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || isLoadingDetails || alreadyActivated}
                       className="w-full sm:w-auto px-7 h-10 rounded-xl inline-flex items-center justify-center gap-2 bg-brand-iris hover:bg-brand-iris-hover text-white text-sm font-semibold shadow-sm transition-all"
                       isLoading={isSubmitting}
                     >

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,6 +6,13 @@ import { loginSchema, type LoginInput, Role } from "@almalink/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authApi } from "@/api/auth.api";
+import {
+  clearAuthSession,
+  getAuthToken,
+  getRememberedEmail,
+  saveAuthSession,
+  updateStoredUser,
+} from "@/lib/auth-storage";
 import { Eye, EyeOff, ArrowRight, AlertCircle } from "lucide-react";
 
 export const LoginPage: React.FC = () => {
@@ -13,6 +20,7 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const rememberedEmail = getRememberedEmail();
 
   const {
     register,
@@ -21,11 +29,67 @@ export const LoginPage: React.FC = () => {
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: "",
+      email: rememberedEmail ?? "",
       password: "",
-      rememberMe: false,
+      rememberMe: Boolean(rememberedEmail),
     },
   });
+
+  const redirectByRole = useCallback(
+    (
+      user: { role?: Role | string; fullName?: string; email?: string },
+      alumniVerificationStatus?: string | null,
+      replace = false
+    ) => {
+      if (user.role === Role.SUPER_ADMIN || user.role === Role.COLLEGE_ADMIN) {
+        navigate("/admin/dashboard", { replace });
+      } else if (user.role === Role.CELL_COORDINATOR) {
+        navigate("/coordinator/dashboard", { replace });
+      } else if (user.role === Role.ALUMNI) {
+        if (alumniVerificationStatus !== "VERIFIED") {
+          navigate("/alumni/pending", {
+            replace,
+            state: { fullName: user.fullName, email: user.email },
+          });
+        } else {
+          navigate("/alumni/home", { replace });
+        }
+      } else {
+        navigate("/", { replace });
+      }
+    },
+    [navigate]
+  );
+
+  useEffect(() => {
+    const existingToken = getAuthToken();
+    if (!existingToken) {
+      clearAuthSession();
+      return;
+    }
+
+    let cancelled = false;
+    authApi
+      .getActiveSession()
+      .then(({ user, alumniVerificationStatus }) => {
+        if (cancelled) return;
+        updateStoredUser((current) => ({
+          ...current,
+          ...user,
+          alumniVerificationStatus,
+        }));
+        redirectByRole(user, alumniVerificationStatus, true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          clearAuthSession();
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [redirectByRole]);
 
   const onSubmit = async (data: LoginInput) => {
     setIsSubmitting(true);
@@ -36,24 +100,17 @@ export const LoginPage: React.FC = () => {
       const user = response.user;
 
       if (response.token) {
-        localStorage.setItem("almalink_token", response.token);
-        localStorage.setItem("almalink_user", JSON.stringify(user));
+        saveAuthSession(
+          response.token,
+          {
+            ...user,
+            alumniVerificationStatus: response.alumniVerificationStatus ?? null,
+          },
+          Boolean(data.rememberMe)
+        );
       }
 
-      // Role-based automatic redirection
-      if (user.role === Role.SUPER_ADMIN || user.role === Role.COLLEGE_ADMIN) {
-        navigate("/admin/dashboard");
-      } else if (user.role === Role.CELL_COORDINATOR) {
-        navigate("/coordinator/dashboard");
-      } else if (user.role === Role.ALUMNI) {
-        if (response.alumniVerificationStatus === "PENDING") {
-          navigate("/alumni/pending");
-        } else {
-          navigate("/alumni/home");
-        }
-      } else {
-        navigate("/");
-      }
+      redirectByRole(user, response.alumniVerificationStatus ?? null);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setServerError(err.message);

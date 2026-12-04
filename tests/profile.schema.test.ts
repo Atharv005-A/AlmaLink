@@ -2,6 +2,9 @@ import { describe, it, expect } from "vitest";
 import {
   profileCompletionSchema,
   verificationReviewSchema,
+  adminAlumniUpdateSchema,
+  adminAlumniStatusSchema,
+  adminAdjustPointsSchema,
 } from "../shared/src/schemas/profile.schema.js";
 
 describe("Alumni Profile & Review Schemas (Module 2)", () => {
@@ -92,6 +95,56 @@ describe("Alumni Profile & Review Schemas (Module 2)", () => {
         status: "PENDING",
       });
       expect(result.success).toBe(false);
+    });
+  });
+
+  describe("admin alumni management schemas", () => {
+    it("accepts valid admin profile update payload without requiring optional arrays", () => {
+      const result = adminAlumniUpdateSchema.safeParse({
+        fullName: "Aarav S. Deshmukh",
+        phone: "9876543210",
+        organization: "Infosys",
+        graduationYear: 2022,
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it("rejects empty admin update payload or invalid phone number", () => {
+      expect(adminAlumniUpdateSchema.safeParse({}).success).toBe(false);
+      expect(adminAlumniUpdateSchema.safeParse({ phone: "12345" }).success).toBe(false);
+    });
+
+    it("validates account status toggle values", () => {
+      expect(
+        adminAlumniStatusSchema.safeParse({ status: "ARCHIVED", reason: "Alumni request" }).success
+      ).toBe(true);
+      expect(adminAlumniStatusSchema.safeParse({ status: "DELETED" }).success).toBe(false);
+    });
+
+    it("enforces mandatory audit reason and bounds on adminAdjustPointsSchema", () => {
+      expect(
+        adminAdjustPointsSchema.safeParse({
+          participationId: 12,
+          newPoints: 25,
+          reason: "Additional workshop mentoring credit approved by HOD",
+        }).success
+      ).toBe(true);
+
+      expect(
+        adminAdjustPointsSchema.safeParse({
+          participationId: 12,
+          newPoints: 25,
+          reason: "fix",
+        }).success
+      ).toBe(false);
+
+      expect(
+        adminAdjustPointsSchema.safeParse({
+          participationId: 12,
+          newPoints: -5,
+          reason: "Valid reason length",
+        }).success
+      ).toBe(false);
     });
   });
 });

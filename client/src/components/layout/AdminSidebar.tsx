@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
+import { ConfirmLogoutModal } from "@/components/common/ConfirmLogoutModal";
+import { getStoredUser } from "@/lib/auth-storage";
 import {
   LayoutDashboard,
   CheckCircle2,
@@ -26,36 +28,31 @@ interface AdminSidebarProps {
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboard" }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const navigate = useNavigate();
 
   // Retrieve user session dynamically
-  let user: { fullName?: string; email?: string; role?: string } | null = null;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {}
+  const storedUser = getStoredUser<{ fullName?: string; email?: string; role?: string }>();
 
   // If user session exists, their authenticated role determines the sidebar.
   // Otherwise fallback to route-based detection for preview/unauthenticated testing.
-  const isCoordinator = user
-    ? user.role === "CELL_COORDINATOR"
+  const isCoordinator = storedUser
+    ? storedUser.role === "CELL_COORDINATOR"
     : window.location.pathname.startsWith("/coordinator");
 
-  if (!user) {
-    if (isCoordinator) {
-      user = {
-        fullName: "Prof. Meera Kulkarni",
-        email: "meera.tech@imcc.mespune.in",
-        role: "CELL_COORDINATOR",
-      };
-    } else {
-      user = {
-        fullName: "Dr. Anjali Joshi",
-        email: "admin@imcc.mespune.in",
-        role: "COLLEGE_ADMIN",
-      };
-    }
-  }
+  const user =
+    storedUser ??
+    (isCoordinator
+      ? {
+          fullName: "Prof. Meera Kulkarni",
+          email: "meera.tech@imcc.mespune.in",
+          role: "CELL_COORDINATOR",
+        }
+      : {
+          fullName: "Dr. Anjali Joshi",
+          email: "admin@imcc.mespune.in",
+          role: "COLLEGE_ADMIN",
+        });
 
   // Navigation Items customized by role (Figma Frame 3314:45305 & 3314:46128)
   const navItems = isCoordinator
@@ -176,7 +173,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
 
   const sidebarContent = (
     <div className="w-[236px] bg-[#161D2C] text-white flex flex-col justify-between h-full min-h-screen py-5 px-4 border-r border-[#2A3448] flex-shrink-0">
-      {/* Brand Logo & College Staff Badge */}
+      {/* Brand Logo */}
       <div className="space-y-3">
         <Link to={homeHref} className="block px-2">
           <img
@@ -185,13 +182,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
             className="h-10 w-auto"
           />
         </Link>
-
-        {/* Figma Badge: INTERNAL ONLY · College staff */}
-        <div className="px-2">
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-[#5D5FEF]/20 text-[#8C8EFA] border border-[#5D5FEF]/30">
-            INTERNAL ONLY · College staff
-          </span>
-        </div>
 
         {/* Navigation Items (Figma Frame 3314:45305) */}
         <nav className="space-y-0.5 pt-2">
@@ -231,7 +221,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
           </div>
         </div>
         <button
-          onClick={handleLogout}
+          type="button"
+          onClick={() => setShowLogoutConfirm(true)}
           title="Sign Out"
           className="text-[#71778A] hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors shrink-0"
         >
@@ -243,6 +234,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
 
   return (
     <>
+      <ConfirmLogoutModal
+        open={showLogoutConfirm}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={async () => {
+          await handleLogout();
+          setShowLogoutConfirm(false);
+        }}
+      />
       {/* Desktop Persistent Left Sidebar */}
       <aside className="hidden lg:block w-[236px] flex-shrink-0">
         <div className="fixed top-0 left-0 w-[236px] h-screen overflow-y-auto z-40">

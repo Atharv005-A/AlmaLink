@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { authApi } from "@/api/auth.api";
+import { getStoredUser, updateStoredUser } from "@/lib/auth-storage";
 import {
   CheckCircle2,
   ArrowLeft,
@@ -24,14 +25,8 @@ export const RegistrationPendingPage: React.FC = () => {
   const location = useLocation();
   const state = (location.state as PendingLocationState) || {};
 
-  // Try to retrieve user details from route state, or local storage fallback
-  let storedUser: { fullName?: string; email?: string } = {};
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) storedUser = JSON.parse(raw);
-  } catch {
-    // fallback
-  }
+  // Try to retrieve user details from route state, or active storage fallback
+  const storedUser = getStoredUser<{ fullName?: string; email?: string }>() || {};
 
   const fullName = state.fullName || storedUser.fullName || "Alumnus";
   const firstName = fullName.trim().split(" ")[0] || "Alumnus";
@@ -75,6 +70,11 @@ export const RegistrationPendingPage: React.FC = () => {
         if (res.verificationNote) {
           setVerificationNote(res.verificationNote);
         }
+        updateStoredUser((parsed) =>
+          parsed.email?.toLowerCase() === res.email?.toLowerCase()
+            ? { ...parsed, alumniVerificationStatus: res.verificationStatus }
+            : parsed
+        );
       }
     } catch {
       // Ignore polling errors
@@ -204,6 +204,20 @@ export const RegistrationPendingPage: React.FC = () => {
                   <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
                     {verificationNote ||
                       "Please contact alumni@imcc.mespune.in to verify your details."}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* REAL-TIME REJECTED BANNER */}
+            {verificationStatus === "REJECTED" && (
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs sm:text-sm flex items-start gap-3">
+                <AlertCircle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-rose-950">Registration Not Approved</p>
+                  <p className="text-xs text-rose-800 mt-0.5 leading-relaxed">
+                    {verificationNote ||
+                      "Your details could not be matched with college records. Contact alumni@imcc.mespune.in."}
                   </p>
                 </div>
               </div>

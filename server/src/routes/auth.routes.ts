@@ -7,6 +7,7 @@ import {
   alumniRegisterSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  staffOnboardingSchema,
 } from "@almalink/shared";
 
 const router = Router();
@@ -17,6 +18,11 @@ router.get("/registration-status", AuthController.getRegistrationStatus);
 router.post("/login", validateBody(loginSchema), AuthController.login);
 router.post("/forgot-password", validateBody(forgotPasswordSchema), AuthController.forgotPassword);
 router.post("/reset-password", validateBody(resetPasswordSchema), AuthController.resetPassword);
+router.post(
+  "/onboarding/complete",
+  validateBody(staffOnboardingSchema),
+  AuthController.completeStaffOnboarding
+);
 router.get("/invitation/:token", AuthController.verifyInvitation);
 
 // Protected Routes (Session Required)

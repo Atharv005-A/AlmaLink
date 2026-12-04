@@ -1,7 +1,9 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
-import { Bell, LogOut } from "lucide-react";
+import { NotificationBell } from "@/components/common/NotificationBell";
+import { HeaderUserMenu } from "@/components/common/HeaderUserMenu";
+import { LayoutDashboard, Bell } from "lucide-react";
 
 interface AdminHeaderProps {
   breadcrumbs?: { label: string; href?: string }[];
@@ -38,7 +40,6 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     }
   }
 
-  // Compute initials dynamically (e.g. "Dr. Anjali Joshi" -> "AJ", "Prithviraj Patil" -> "PP")
   const getInitials = (name?: string) => {
     if (!name) return "AJ";
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -70,9 +71,12 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     navigate("/login");
   };
 
+  const dashboardHref = isCoordinator ? "/coordinator/dashboard" : "/admin/dashboard";
+  const notificationsHref = isCoordinator ? "/coordinator/notifications" : "/admin/notifications";
+
   return (
     <header className="h-14 shrink-0 bg-[#161D2C] border-b border-[#2A3448] px-6 sm:px-8 flex items-center justify-between sticky top-0 z-30">
-      {/* Left: Breadcrumbs (Figma 3314:45305) */}
+      {/* Left: Breadcrumbs */}
       <nav className="flex items-center gap-2 pl-10 lg:pl-0 text-sm">
         {breadcrumbs.map((b, i) => {
           const isLast = i === breadcrumbs.length - 1;
@@ -94,37 +98,29 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         })}
       </nav>
 
-      {/* Right: Actions & User Pill (Figma 3314:45305) */}
+      {/* Right: Unified Notification Bell & User Dropdown */}
       <div className="flex items-center gap-3">
-        {/* Notification Bell */}
-        <Link
-          to={isCoordinator ? "/coordinator/notifications" : "/admin/notifications"}
-          title="Notifications"
-          className="h-9 w-9 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[#B8BFD1] hover:text-white hover:bg-white/10 transition-colors relative"
-        >
-          <Bell className="h-4 w-4" />
-          <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[#5D5FEF]" />
-        </Link>
+        <NotificationBell viewAllHref={notificationsHref} />
 
-        {/* Profile Pill */}
-        <div className="h-9 px-3 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2.5">
-          <div className="h-6 w-6 rounded-full bg-[#5D5FEF] text-white flex items-center justify-center font-bold text-[10px]">
-            {getInitials(user.fullName)}
-          </div>
-          <div className="hidden sm:block text-left text-xs leading-none">
-            <p className="font-semibold text-white text-[12px]">
-              {user.fullName || "Dr. Anjali Joshi"}
-            </p>
-            <p className="text-[10px] text-[#B8BFD1] mt-0.5">{getRoleLabel(user.role)}</p>
-          </div>
-          <button
-            onClick={handleLogout}
-            title="Sign Out"
-            className="text-[#71778A] hover:text-rose-400 pl-1 transition-colors"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <HeaderUserMenu
+          initials={getInitials(user.fullName)}
+          fullName={user.fullName || "Dr. Anjali Joshi"}
+          subtitle={getRoleLabel(user.role)}
+          email={user.email}
+          menuItems={[
+            {
+              label: "Dashboard",
+              to: dashboardHref,
+              icon: <LayoutDashboard className="h-3.5 w-3.5 text-slate-500" />,
+            },
+            {
+              label: "Notifications",
+              to: notificationsHref,
+              icon: <Bell className="h-3.5 w-3.5 text-slate-500" />,
+            },
+          ]}
+          onLogout={handleLogout}
+        />
       </div>
     </header>
   );

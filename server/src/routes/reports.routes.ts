@@ -11,5 +11,6 @@ router.use(requireRole(Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINAT
 
 router.get("/summary", ReportsController.getSummary);
 router.get("/export/csv", ReportsController.exportCsv);
+router.get("/export/excel", ReportsController.exportExcel);
 
 export default router;
