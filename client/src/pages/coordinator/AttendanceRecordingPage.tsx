@@ -64,10 +64,10 @@ export const AttendanceRecordingPage: React.FC = () => {
   const basePath = isCoordinator ? "/coordinator" : "/admin";
 
   const { data: allActivities = [] } = useActivities();
-  const activityId = id ? parseInt(id, 10) : allActivities[0]?.activityId || 106;
+  const activityId = id ? parseInt(id, 10) : allActivities[0]?.activityId || 0;
 
   // ── Fetch Activity, Invitations & Participations ──
-  const { data: activity } = useActivity(activityId);
+  const { data: activity } = useActivity(activityId || undefined);
   const { data: invitations = [], isLoading: loadingInvitations } =
     useActivityInvitations(activityId);
   const { data: participations = [], isLoading: loadingParticipations } =
@@ -100,8 +100,8 @@ export const AttendanceRecordingPage: React.FC = () => {
   // Map participation by alumniId for quick lookup
   const participationMap = new Map(participations.map((p) => [p.alumniId, p]));
 
-  // Combine confirmed invitees with any manually added participations
-  const rosterItems = confirmedInvitees.map((inv) => {
+  // Combine confirmed invitees with any manually recorded participations
+  const confirmedRoster = confirmedInvitees.map((inv) => {
     const existing = participationMap.get(inv.alumniId);
     const alumniName = inv.alumniName || `Alumnus #${inv.alumniId}`;
     return {
@@ -117,6 +117,24 @@ export const AttendanceRecordingPage: React.FC = () => {
       verifiedAt: existing?.verifiedAt,
     };
   });
+
+  const confirmedIds = new Set(confirmedRoster.map((r) => r.alumniId));
+  const extraParticipations = participations
+    .filter((p) => !confirmedIds.has(p.alumniId))
+    .map((p) => ({
+      alumniId: p.alumniId,
+      alumniName: p.alumniName || `Alumnus #${p.alumniId}`,
+      alumniEmail: undefined,
+      invitationId: p.invitationId || undefined,
+      role: p.role,
+      attended: p.attended,
+      pointsAwarded: p.pointsAwarded,
+      evidenceUrl: p.evidenceUrl || "",
+      isRecorded: true,
+      verifiedAt: p.verifiedAt,
+    }));
+
+  const rosterItems = [...confirmedRoster, ...extraParticipations];
 
   const filteredRoster = rosterItems.filter(
     (item) =>
@@ -173,7 +191,7 @@ export const AttendanceRecordingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F6F7FA] flex flex-col lg:flex-row">
       {/* 1. Left Persistent Sidebar */}
-      <AdminSidebar activeNav="activities" />
+      <AdminSidebar activeNav="participation" />
 
       {/* 2. Right Workspace Area */}
       <div className="flex-1 flex flex-col min-w-0">

@@ -75,7 +75,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   const notificationsHref = isCoordinator ? "/coordinator/notifications" : "/admin/notifications";
 
   return (
-    <header className="h-14 bg-[#161D2C] border-b border-[#2A3448] px-6 sm:px-8 flex items-center justify-between sticky top-0 z-30">
+    <header className="h-14 shrink-0 bg-[#161D2C] border-b border-[#2A3448] px-6 sm:px-8 flex items-center justify-between sticky top-0 z-30">
       {/* Left: Breadcrumbs */}
       <nav className="flex items-center gap-2 pl-10 lg:pl-0 text-sm">
         {breadcrumbs.map((b, i) => {

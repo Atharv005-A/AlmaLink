@@ -12,7 +12,8 @@
  * -------------------------------------------------
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import {
@@ -24,6 +25,8 @@ import {
   useConfirmAwardWinner,
   useAwardWinner,
 } from "@/api/awards.api";
+import { useCells } from "@/api/staff-cells.api";
+import { alumniDirectoryApi } from "@/api/alumni-directory.api";
 import { AwardNominationStatus } from "@almalink/shared";
 import {
   Award,
@@ -56,13 +59,36 @@ export const AwardsManagementPage: React.FC = () => {
 
   // Check current user role
   let isCoordinator = false;
+  let userCellId: number | undefined;
   try {
     const raw = localStorage.getItem("almalink_user");
     if (raw) {
       const u = JSON.parse(raw);
       isCoordinator = u.role === "CELL_COORDINATOR";
+      if (u.cellId) userCellId = u.cellId;
     }
   } catch {}
+
+  const { data: cellsList = [] } = useCells();
+  const { data: verifiedAlumniRes } = useQuery({
+    queryKey: ["verified-alumni-options"],
+    queryFn: () => alumniDirectoryApi.getAlumniList({ status: "VERIFIED", limit: 100 }),
+  });
+  const verifiedAlumni = verifiedAlumniRes?.data || [];
+
+  useEffect(() => {
+    if (userCellId) {
+      setNomCellId(userCellId);
+    } else if (cellsList.length > 0) {
+      setNomCellId(cellsList[0].cellId);
+    }
+  }, [userCellId, cellsList]);
+
+  useEffect(() => {
+    if (verifiedAlumni.length > 0) {
+      setNomAlumniId(verifiedAlumni[0].alumniId);
+    }
+  }, [verifiedAlumni]);
 
   // API hooks
   const { data: nominations = [], isLoading: loadingNominations } = useAwardNominations({
@@ -136,11 +162,11 @@ export const AwardsManagementPage: React.FC = () => {
   const totalVotesCast = shortlist.reduce((acc, curr) => acc + (curr.voteCount || 0), 0);
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] text-slate-800 antialiased overflow-hidden">
+    <div className="min-h-screen bg-[#F6F7FA] text-slate-800 antialiased flex flex-col lg:flex-row">
       {/* Sidebar Navigation */}
       <AdminSidebar activeNav="awards" />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0">
         <AdminHeader
           breadcrumbs={[
             {
@@ -151,41 +177,37 @@ export const AwardsManagementPage: React.FC = () => {
           ]}
         />
 
-        <main className="p-6 md:p-8 max-w-7xl mx-auto w-full space-y-6">
-          {/* Header Banner */}
-          <div className="bg-gradient-to-r from-indigo-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden">
-            <div className="absolute right-0 top-0 bottom-0 w-96 bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.2),transparent_70%)] pointer-events-none" />
-
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-300 border border-amber-400/30">
-                    <Trophy className="w-3.5 h-3.5" />
-                    MES IMCC Pune Honors
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/10 text-slate-200">
-                    AY {academicYear}
-                  </span>
-                </div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-                  Annual Alumni Contributor of the Year
-                </h1>
-                <p className="text-sm text-slate-300 mt-1 max-w-2xl">
-                  Coordinators nominate outstanding cell contributors, staff cast democratic ballots
-                  for the top 5 shortlist, and the college administration awards the official
-                  certificate of honor.
-                </p>
+        <main className="flex-1 p-6 sm:p-8 space-y-6 max-w-[1280px] w-full">
+          {/* Page Header — consistent dimensions with Admin shell */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                  <Trophy className="w-3.5 h-3.5 text-amber-600" />
+                  MES IMCC Pune Honors
+                </span>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-brand-iris border border-brand-iris/20">
+                  Academic Session {academicYear}
+                </span>
               </div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                Annual Alumni Contributor of the Year
+              </h1>
+              <p className="text-sm text-slate-500 mt-1 max-w-2xl">
+                Coordinators nominate outstanding cell contributors, staff cast democratic ballots
+                for the top 5 shortlist, and the college administration awards the official
+                certificate of honor.
+              </p>
+            </div>
 
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setIsNominateModalOpen(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-all shadow-md hover:shadow-amber-500/25 shrink-0"
-                >
-                  <Sparkles className="w-4 h-4 text-slate-950" />
-                  Nominate Cell Alumnus
-                </button>
-              </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                onClick={() => setIsNominateModalOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-iris hover:bg-brand-iris/90 text-white font-semibold text-sm transition-all shadow-sm shrink-0"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Nominate Cell Alumnus</span>
+              </button>
             </div>
           </div>
 
@@ -679,12 +701,18 @@ export const AwardsManagementPage: React.FC = () => {
                 <select
                   value={nomCellId}
                   onChange={(e) => setNomCellId(parseInt(e.target.value, 10))}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  disabled={isCoordinator && !!userCellId}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-70"
                 >
-                  <option value={1}>Training & Placement Cell</option>
-                  <option value={2}>Entrepreneurship & Startup Cell</option>
-                  <option value={3}>Tech Club & Coding Cell</option>
-                  <option value={4}>Cultural & Alumni Cell</option>
+                  {cellsList.length > 0 ? (
+                    cellsList.map((cell) => (
+                      <option key={cell.cellId} value={cell.cellId}>
+                        {cell.name}
+                      </option>
+                    ))
+                  ) : (
+                    <option value={1}>Technical &amp; Co-curricular Cell</option>
+                  )}
                 </select>
               </div>
 
@@ -698,11 +726,18 @@ export const AwardsManagementPage: React.FC = () => {
                   onChange={(e) => setNomAlumniId(parseInt(e.target.value, 10))}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
-                  <option value={1}>Prithviraj Pratap Patil (MCA '24) — 65 pts</option>
-                  <option value={2}>Sneha Deshmukh (MCA '23) — 45 pts</option>
-                  <option value={3}>Rahul Suresh Shinde (MCA '22) — 40 pts</option>
-                  <option value={4}>Tanmay Shirish Joshi (MBA '23) — 30 pts</option>
-                  <option value={5}>Priya Anand Kulkarni (MCA '24) — 25 pts</option>
+                  {verifiedAlumni.length > 0 ? (
+                    verifiedAlumni.map((a) => (
+                      <option key={a.alumniId} value={a.alumniId}>
+                        {a.fullName} ({a.program} &apos;{String(a.graduationYear).slice(-2)}) —{" "}
+                        {a.totalPoints} pts
+                      </option>
+                    ))
+                  ) : (
+                    <option value={0} disabled>
+                      No verified alumni found
+                    </option>
+                  )}
                 </select>
               </div>
 

@@ -181,9 +181,16 @@ export class AuthController {
         where: { email },
         include: {
           role: true,
-          cellCoordinator: true,
+          cellCoordinator: {
+            include: { cell: { select: { name: true } } },
+          },
           alumniProfile: {
-            select: { verificationStatus: true, alumniId: true },
+            select: {
+              verificationStatus: true,
+              alumniId: true,
+              program: true,
+              graduationYear: true,
+            },
           },
         },
       });
@@ -288,6 +295,10 @@ export class AuthController {
         phone: user.phone,
         avatarUrl: user.avatarUrl,
         cellId,
+        cellName: user.cellCoordinator?.cell?.name || null,
+        alumniId: user.alumniProfile?.alumniId || null,
+        program: user.alumniProfile?.program || null,
+        graduationYear: user.alumniProfile?.graduationYear || null,
         status: user.status as UserStatus,
       };
 
@@ -353,6 +364,10 @@ export class AuthController {
         phone: user.phone,
         avatarUrl: user.avatarUrl,
         cellId: user.cellCoordinator?.cellId || null,
+        cellName: user.cellCoordinator?.cell?.name || null,
+        alumniId: user.alumniProfile?.alumniId || null,
+        program: user.alumniProfile?.program || null,
+        graduationYear: user.alumniProfile?.graduationYear || null,
         status: user.status as UserStatus,
       };
 

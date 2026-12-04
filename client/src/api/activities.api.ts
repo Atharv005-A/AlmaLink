@@ -96,21 +96,17 @@ export function useActivities(filters: ActivityListFilters = {}) {
         if (filters.status) params.append("status", filters.status);
 
         const { data } = await apiClient.get(`/activities?${params.toString()}`);
-        if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
+        if (data?.data && Array.isArray(data.data)) {
           return data.data as ActivityDTO[];
         }
-      } catch {
-        // Fallback to local activities
+      } catch (err: any) {
+        // Only fall back to local cache when network is unreachable
+        if (err?.response) {
+          throw new Error(err.response.data?.message || "Failed to fetch activities");
+        }
       }
 
-      // Read from local persistent storage and filter
-      const all = getLocalActivities();
-      if (filters.status) {
-        return all.filter((a) => a.status === filters.status);
-      }
-      return all;
-    },
-    initialData: () => {
+      // Read from local persistent storage when offline
       const all = getLocalActivities();
       if (filters.status) {
         return all.filter((a) => a.status === filters.status);

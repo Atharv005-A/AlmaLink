@@ -40,7 +40,9 @@ export const requireCellAccess = (req: Request, res: Response, next: NextFunctio
     return next();
   }
 
-  const requestedCellId = parseInt(req.params.cellId || req.body.cellId, 10);
+  const rawCellId =
+    (req.query.cellId as string) || req.params.cellId || (req.body && req.body.cellId);
+  const requestedCellId = rawCellId ? parseInt(String(rawCellId), 10) : req.user.cellId;
   if (!requestedCellId || req.user.cellId !== requestedCellId) {
     res.status(403).json({
       status: "fail",

@@ -44,6 +44,7 @@ import {
   useDeleteActivity,
   INITIAL_IMCC_ACTIVITIES,
 } from "@/api/activities.api";
+import { useCells } from "@/api/staff-cells.api";
 import { ActivityStatusBadge } from "@/components/modules/activities/ActivityStatusBadge";
 import { ActivityCard } from "@/components/modules/activities/ActivityCard";
 import { cn } from "@/lib/utils";
@@ -57,15 +58,6 @@ const STATUS_TABS = [
   { label: "Ongoing", value: ActivityStatus.ONGOING },
   { label: "Completed", value: ActivityStatus.COMPLETED },
 ] as const;
-
-// ─── Mock: In production this comes from AuthContext (JWT payload) ─────────────
-const MOCK_SESSION = {
-  userId: 1,
-  role: "CELL_COORDINATOR" as const,
-  cellId: 1,
-  fullName: "Mrs. Apurwa Abhijeet Barve",
-  cellName: "Training & Placement Cell",
-};
 
 // ─── Date formatter helper ─────────────────────────────────────────────────────
 function formatDate(isoString: string): string {
@@ -92,10 +84,14 @@ function formatFullDateTime(isoString: string): string {
 // ─── Main Page Component ───────────────────────────────────────────────────────
 export const ActivitiesListPage: React.FC = () => {
   const navigate = useNavigate();
-  const session = MOCK_SESSION;
 
-  // Retrieve user session dynamically to stay in correct workspace
-  let user: { role?: string } | null = null;
+  // Retrieve user session dynamically to stay in correct workspace & cell scope
+  let user: {
+    role?: string;
+    cellId?: number | null;
+    cellName?: string | null;
+    fullName?: string;
+  } | null = null;
   try {
     const raw = localStorage.getItem("almalink_user");
     if (raw) user = JSON.parse(raw);
@@ -105,6 +101,13 @@ export const ActivitiesListPage: React.FC = () => {
     : window.location.pathname.startsWith("/coordinator");
   const basePath = isCoordinator ? "/coordinator" : "/admin";
 
+  const { data: cellsList = [] } = useCells();
+  const activeCellId = isCoordinator ? user?.cellId || undefined : undefined;
+  const currentCell = cellsList.find((c) => c.cellId === user?.cellId);
+  const cellLabel = isCoordinator
+    ? currentCell?.name || user?.cellName || "Assigned Cell"
+    : "All College Cells";
+
   // Track which status tab is active (undefined = "All")
   const [activeStatus, setActiveStatus] = useState<ActivityStatus | undefined>(undefined);
 
@@ -112,14 +115,14 @@ export const ActivitiesListPage: React.FC = () => {
   const [selectedActivity, setSelectedActivity] = useState<ActivityDTO | null>(null);
 
   // ── Fetch all activities (to compute tab badge counts) ──
-  const { data: allActivities = [] } = useActivities({ cellId: session.cellId });
+  const { data: allActivities = [] } = useActivities(activeCellId ? { cellId: activeCellId } : {});
 
   // ── Fetch filtered activities for the active tab ──
   const {
     data: activities = [],
     isLoading,
     isError,
-  } = useActivities({ cellId: session.cellId, status: activeStatus });
+  } = useActivities({ ...(activeCellId ? { cellId: activeCellId } : {}), status: activeStatus });
 
   // ── Mutations ──
   const { mutate: updateStatus, isPending: isUpdatingStatus } = useUpdateActivityStatus();
@@ -198,7 +201,7 @@ export const ActivitiesListPage: React.FC = () => {
                   </span>
                 </div>
                 <p className="text-sm text-slate-500 mt-1">
-                  <span className="font-semibold text-slate-800">{session.cellName}</span> ·{" "}
+                  <span className="font-semibold text-slate-800">{cellLabel}</span> ·{" "}
                   {activities.length} event{activities.length !== 1 ? "s" : ""}
                 </p>
               </div>
@@ -642,9 +645,9 @@ export const ActivitiesListPage: React.FC = () => {
                   <span>
                     Organized by:{" "}
                     <span className="font-semibold text-slate-700">
-                      {selectedActivity.createdByName ?? session.fullName}
+                      {selectedActivity.createdByName ?? user?.fullName ?? "Cell Coordinator"}
                     </span>{" "}
-                    ({session.cellName})
+                    ({selectedActivity.cellName ?? cellLabel})
                   </span>
                   <span>ID: #{selectedActivity.activityId}</span>
                 </div>

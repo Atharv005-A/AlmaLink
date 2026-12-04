@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 
 import { useAlumniInvitations, useRsvpInvitation } from "@/api/invitations.api";
+import { useAlumniProfile } from "@/api/alumni.api";
 import { InvitationStatus, InvitationDTO } from "@almalink/shared";
 import { cn } from "@/lib/utils";
 import { AlumniSidebar } from "@/components/layout/AlumniSidebar";
@@ -43,19 +44,28 @@ function formatDate(isoString: string): string {
 }
 
 export const InvitationsHubPage: React.FC = () => {
-  let storedUser: { id?: number; fullName?: string; email?: string } = {};
+  let storedUser: {
+    userId?: number;
+    alumniId?: number | null;
+    fullName?: string;
+    email?: string;
+    program?: string | null;
+    graduationYear?: number | null;
+  } = {};
   try {
     const raw = localStorage.getItem("almalink_user");
     if (raw) storedUser = JSON.parse(raw);
   } catch {}
 
+  const { data: profile } = useAlumniProfile();
+
   const alumnus = {
-    alumniId: storedUser.id || 1,
-    fullName: storedUser.fullName || "Alumnus",
-    program: "MCA",
-    graduationYear: 2024,
-    organization: "IMCC Alumnus",
-    designation: "Member",
+    alumniId: profile?.alumniId || storedUser.alumniId || storedUser.userId || 1,
+    fullName: profile?.fullName || storedUser.fullName || "Alumnus",
+    program: profile?.program || storedUser.program || "MCA",
+    graduationYear: profile?.graduationYear || storedUser.graduationYear || 2024,
+    organization: profile?.organization || "IMCC Alumni Network",
+    designation: profile?.designation || "Verified Alumnus",
   };
 
   // ── Fetch Invitations ──
@@ -273,8 +283,7 @@ export const InvitationsHubPage: React.FC = () => {
                         )}
 
                         <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-iris bg-brand-iris/5 px-2.5 py-1 rounded-full border border-brand-iris/20">
-                          <Award className="h-3.5 w-3.5" />
-                          +20 Points
+                          <Award className="h-3.5 w-3.5" />+{invitation.pointsWeight ?? 15} Points
                         </span>
                       </div>
                     </div>
@@ -287,11 +296,11 @@ export const InvitationsHubPage: React.FC = () => {
                       <div className="mt-2.5 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-xs text-slate-600">
                         <span className="flex items-center gap-1.5 font-medium text-slate-700">
                           <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                          {formatDate(invitation.sentAt)}
+                          {formatDate(invitation.startAt || invitation.sentAt)}
                         </span>
                         <span className="flex items-center gap-1.5">
                           <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                          MES IMCC Seminar Hall & Labs, Pune
+                          {invitation.venue || "MES IMCC Campus, Pune"}
                         </span>
                       </div>
                     </div>
