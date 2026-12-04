@@ -40,7 +40,16 @@ export class NotificationController {
   static async markAsRead(req: Request, res: Response): Promise<void> {
     try {
       const userId = req.user?.userId;
+      if (!userId) {
+        res.status(401).json({ status: "fail", message: "Not authenticated" });
+        return;
+      }
+
       const notificationId = parseInt(req.params.id, 10);
+      if (isNaN(notificationId) || notificationId <= 0) {
+        res.status(400).json({ status: "fail", message: "Invalid notification ID." });
+        return;
+      }
 
       await prisma.notification.updateMany({
         where: { notificationId, userId },

@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { prisma } from "../config/prisma.js";
 import { AuthService } from "../services/auth.service.js";
 import { EmailService } from "../services/email.service.js";
+import { NotificationService } from "../services/notification.service.js";
 import {
   LoginInput,
   AlumniRegisterInput,
@@ -119,6 +120,16 @@ export class AuthController {
             ipAddress: clientIp.slice(0, 45),
           },
         });
+
+        await NotificationService.notifyAdmins(
+          {
+            title: "New Alumni Verification Request",
+            message: `${fullName} (${program} '${String(graduationYear).slice(-2)}) registered with enrollment ${enrollmentNo}.`,
+            type: "INFO",
+            link: `/admin/verifications/${newProfile.alumniId}`,
+          },
+          tx
+        );
 
         return { user: newUser, profile: newProfile };
       });
@@ -596,6 +607,16 @@ export class AuthController {
             ipAddress: clientIp.slice(0, 45),
           },
         });
+
+        await NotificationService.notifyAdmins(
+          {
+            title: "Staff Onboarding Completed",
+            message: `${existing.fullName} (${existing.email}) activated their faculty account.`,
+            type: "SUCCESS",
+            link: "/admin/staff?tab=staff",
+          },
+          tx
+        );
       });
 
       res.status(200).json({
