@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
+import { useAlumniProfile } from "@/api/alumni.api";
 import { Bell, ChevronDown, User, LogOut } from "lucide-react";
 
 interface AlumniHeaderProps {
@@ -12,33 +13,29 @@ export const AlumniHeader: React.FC<AlumniHeaderProps> = ({
 }) => {
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const { data: profile } = useAlumniProfile();
 
-  let user: {
+  let storedUser: {
     fullName?: string;
     email?: string;
     role?: string;
     program?: string;
     graduationYear?: number;
-  } = {
-    fullName: "Aarav Deshmukh",
-    email: "aarav.deshmukh@gmail.com",
-    role: "ALUMNI",
-    program: "MCA",
-    graduationYear: 2018,
-  };
+  } = {};
   try {
     const raw = localStorage.getItem("almalink_user");
     if (raw) {
-      const parsed = JSON.parse(raw);
-      user = {
-        fullName: parsed.fullName || "Aarav Deshmukh",
-        email: parsed.email || "aarav.deshmukh@gmail.com",
-        role: parsed.role || "ALUMNI",
-        program: parsed.program || "MCA",
-        graduationYear: parsed.graduationYear || 2024,
-      };
+      storedUser = JSON.parse(raw);
     }
   } catch {}
+
+  const user = {
+    fullName: profile?.fullName || storedUser.fullName || "Alumni Member",
+    email: profile?.email || storedUser.email || "",
+    role: storedUser.role || "ALUMNI",
+    program: profile?.program || storedUser.program || "MCA",
+    graduationYear: profile?.graduationYear || storedUser.graduationYear || 2024,
+  };
 
   const getInitials = (name?: string) => {
     if (!name) return "AD";
@@ -55,7 +52,7 @@ export const AlumniHeader: React.FC<AlumniHeaderProps> = ({
   };
 
   return (
-    <header className="h-14 bg-[#161D2C] border-b border-[#2A3448] px-6 sm:px-8 flex items-center justify-between sticky top-0 z-30">
+    <header className="h-14 shrink-0 bg-[#161D2C] border-b border-[#2A3448] px-6 sm:px-8 flex items-center justify-between sticky top-0 z-30">
       {/* Left: Breadcrumbs (Figma 3314:47367) */}
       <nav className="flex items-center gap-2 pl-10 lg:pl-0 text-sm">
         {breadcrumbs.map((crumb, idx) => {
@@ -82,12 +79,13 @@ export const AlumniHeader: React.FC<AlumniHeaderProps> = ({
 
       {/* Right: Notifications & Profile Pill */}
       <div className="flex items-center gap-5">
-        <button
+        <Link
+          to="/alumni/notifications"
           className="text-slate-400 hover:text-white transition-colors relative p-1"
           aria-label="Notifications"
         >
           <Bell className="h-4 w-4" />
-        </button>
+        </Link>
 
         {/* User Pill with Dropdown */}
         <div className="relative">

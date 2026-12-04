@@ -266,16 +266,17 @@ export function useMatchmaking(activityId: number) {
     queryFn: async () => {
       try {
         const { data } = await apiClient.get(`/invitations/match/${activityId}`);
-        if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
+        if (data?.data && Array.isArray(data.data)) {
           return data.data as ActivityMatchScore[];
         }
-      } catch {
-        // Fallback to client-side calculation
+      } catch (err: any) {
+        if (err?.response) {
+          throw new Error(err.response.data?.message || "Failed to load alumni matches");
+        }
       }
       return calculateClientMatchmaking(activityId);
     },
-    initialData: () => calculateClientMatchmaking(activityId),
-    enabled: !!activityId,
+    enabled: !!activityId && activityId > 0,
   });
 }
 
@@ -340,20 +341,18 @@ export function useActivityInvitations(activityId: number) {
     queryFn: async () => {
       try {
         const { data } = await apiClient.get(`/invitations/activity/${activityId}`);
-        if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
+        if (data?.data && Array.isArray(data.data)) {
           return data.data as InvitationDTO[];
         }
-      } catch {
-        // Fallback
+      } catch (err: any) {
+        if (err?.response) {
+          throw new Error(err.response.data?.message || "Failed to fetch invitations");
+        }
       }
       const all = getLocalInvitations();
       return all.filter((inv) => inv.activityId === activityId);
     },
-    initialData: () => {
-      const all = getLocalInvitations();
-      return all.filter((inv) => inv.activityId === activityId);
-    },
-    enabled: !!activityId,
+    enabled: !!activityId && activityId > 0,
   });
 }
 
@@ -364,16 +363,14 @@ export function useAlumniInvitations(alumniId: number = 1) {
     queryFn: async () => {
       try {
         const { data } = await apiClient.get("/invitations/my");
-        if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
+        if (data?.data && Array.isArray(data.data)) {
           return data.data as InvitationDTO[];
         }
-      } catch {
-        // Fallback
+      } catch (err: any) {
+        if (err?.response) {
+          throw new Error(err.response.data?.message || "Failed to fetch your invitations");
+        }
       }
-      const all = getLocalInvitations();
-      return all.filter((inv) => inv.alumniId === alumniId);
-    },
-    initialData: () => {
       const all = getLocalInvitations();
       return all.filter((inv) => inv.alumniId === alumniId);
     },

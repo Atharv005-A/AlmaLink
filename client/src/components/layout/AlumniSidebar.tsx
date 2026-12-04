@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useAlumniProfile } from "@/api/alumni.api";
 import { Home, Mail, User, Bell, Menu, X } from "lucide-react";
 
 interface AlumniSidebarProps {
@@ -9,6 +10,7 @@ interface AlumniSidebarProps {
 export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const { data: profile } = useAlumniProfile();
 
   // Determine active item from prop or pathname
   const currentActive =
@@ -21,22 +23,20 @@ export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
           ? "notifications"
           : "home");
 
-  let user: { fullName?: string; email?: string; program?: string; graduationYear?: number } = {
-    fullName: "Aarav Deshmukh",
-    program: "MCA",
-    graduationYear: 2018,
-  };
+  let storedUser: { fullName?: string; email?: string; program?: string; graduationYear?: number } =
+    {};
   try {
     const raw = localStorage.getItem("almalink_user");
     if (raw) {
-      const parsed = JSON.parse(raw);
-      user = {
-        fullName: parsed.fullName || "Aarav Deshmukh",
-        program: parsed.program || "MCA",
-        graduationYear: parsed.graduationYear || 2024,
-      };
+      storedUser = JSON.parse(raw);
     }
   } catch {}
+
+  const user = {
+    fullName: profile?.fullName || storedUser.fullName || "Alumni Member",
+    program: profile?.program || storedUser.program || "MCA",
+    graduationYear: profile?.graduationYear || storedUser.graduationYear || 2024,
+  };
 
   const navItems = [
     { id: "home", label: "Home", href: "/alumni/home", icon: Home },

@@ -26,7 +26,7 @@ const FORMAT_OPTIONS = ["On campus + online", "Online only", "On campus Pune onl
 const ACTIVITY_OPTIONS = ["Workshops", "Guest lectures", "Hackathon judging", "Mock interviews"];
 
 export const AlumniProfilePage: React.FC = () => {
-  // User & Profile State
+  // User & Profile State (populated live from /api/alumni/profile)
   const [user, setUser] = useState<{
     fullName?: string;
     email?: string;
@@ -34,35 +34,26 @@ export const AlumniProfilePage: React.FC = () => {
     enrollmentNo?: string;
     program?: string;
     graduationYear?: number;
-  }>({
-    fullName: "Aarav Deshmukh",
-    email: "aarav.deshmukh@gmail.com",
-    phone: "+91 98220 45871",
-    enrollmentNo: "MES/MCA/2015/018",
-    program: "MCA",
-    graduationYear: 2018,
+  }>(() => {
+    try {
+      const raw = localStorage.getItem("almalink_user");
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
   });
 
   // Form Fields (matching Figma 3314:45198)
-  const [organization, setOrganization] = useState("Persistent Systems");
-  const [designation, setDesignation] = useState("Senior Software Engineer");
+  const [organization, setOrganization] = useState("");
+  const [designation, setDesignation] = useState("");
   const [industry, setIndustry] = useState(INDUSTRY_OPTIONS[0]);
-  const [linkedinUrl, setLinkedinUrl] = useState("linkedin.com/in/aarav-deshmukh");
-  const [skills, setSkills] = useState<string[]>(["Cloud computing", "Java", "Generative AI"]);
-  const [areasOfExpertise, setAreasOfExpertise] = useState(
-    "Cloud architecture, technical interviewing, hands-on workshops"
-  );
+  const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [skills, setSkills] = useState<string[]>([]);
+  const [areasOfExpertise, setAreasOfExpertise] = useState("");
   const [availability, setAvailability] = useState(AVAILABILITY_OPTIONS[0]);
   const [preferredFormat, setPreferredFormat] = useState(FORMAT_OPTIONS[0]);
-  const [preferredActivities, setPreferredActivities] = useState<string[]>([
-    "Workshops",
-    "Guest lectures",
-    "Hackathon judging",
-    "Mock interviews",
-  ]);
-  const [availabilityNotes, setAvailabilityNotes] = useState(
-    "Available after 6 PM on weekdays; Pune campus on Saturdays."
-  );
+  const [preferredActivities, setPreferredActivities] = useState<string[]>([]);
+  const [availabilityNotes, setAvailabilityNotes] = useState("");
 
   const [newSkillInput, setNewSkillInput] = useState("");
   const [isSaved, setIsSaved] = useState(false);
