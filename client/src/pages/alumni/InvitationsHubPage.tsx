@@ -28,6 +28,7 @@ import {
 
 import { useAlumniInvitations, useRsvpInvitation } from "@/api/invitations.api";
 import { useAlumniProfile } from "@/api/alumni.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { InvitationStatus, InvitationDTO } from "@almalink/shared";
 import { cn } from "@/lib/utils";
 import { AlumniSidebar } from "@/components/layout/AlumniSidebar";
@@ -44,26 +45,16 @@ function formatDate(isoString: string): string {
 }
 
 export const InvitationsHubPage: React.FC = () => {
-  let storedUser: {
-    userId?: number;
-    alumniId?: number | null;
-    fullName?: string;
-    email?: string;
-    program?: string | null;
-    graduationYear?: number | null;
-  } = {};
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) storedUser = JSON.parse(raw);
-  } catch {}
+  const storedUser = getStoredUser();
 
   const { data: profile } = useAlumniProfile();
 
   const alumnus = {
-    alumniId: profile?.alumniId || storedUser.alumniId || storedUser.userId || 1,
-    fullName: profile?.fullName || storedUser.fullName || "Alumnus",
-    program: profile?.program || storedUser.program || "MCA",
-    graduationYear: profile?.graduationYear || storedUser.graduationYear || 2024,
+    alumniId: profile?.alumniId ?? storedUser?.alumniId ?? storedUser?.userId ?? 0,
+    fullName: profile?.fullName || storedUser?.fullName || "Alumnus",
+    program: profile?.program || storedUser?.program || "MCA",
+    graduationYear:
+      profile?.graduationYear || storedUser?.graduationYear || new Date().getFullYear(),
     organization: profile?.organization || "IMCC Alumni Network",
     designation: profile?.designation || "Verified Alumnus",
   };
