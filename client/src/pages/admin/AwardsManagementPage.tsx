@@ -27,6 +27,7 @@ import {
 } from "@/api/awards.api";
 import { useCells } from "@/api/staff-cells.api";
 import { alumniDirectoryApi } from "@/api/alumni-directory.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { AwardNominationStatus } from "@almalink/shared";
 import {
   Award,
@@ -57,19 +58,12 @@ export const AwardsManagementPage: React.FC = () => {
   const [selectedBallotId, setSelectedBallotId] = useState<number | null>(null);
   const [voteSuccessMsg, setVoteSuccessMsg] = useState<string | null>(null);
 
-  // Check current user role
-  let isCoordinator = false;
-  let userCellId: number | undefined;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) {
-      const u = JSON.parse(raw);
-      isCoordinator = u.role === "CELL_COORDINATOR";
-      if (u.cellId) userCellId = u.cellId;
-    }
-  } catch {}
+  const currentUser = getStoredUser();
+  const isCoordinator = currentUser?.role === "CELL_COORDINATOR";
+  const userCellId = currentUser?.cellId ?? undefined;
+  const userCellName = currentUser?.cellName || "Assigned Cell";
 
-  const { data: cellsList = [] } = useCells();
+  const { data: cellsList = [] } = useCells(!isCoordinator);
   const { data: verifiedAlumniRes } = useQuery({
     queryKey: ["verified-alumni-options"],
     queryFn: () => alumniDirectoryApi.getAlumniList({ status: "VERIFIED", limit: 100 }),
@@ -711,7 +705,7 @@ export const AwardsManagementPage: React.FC = () => {
                       </option>
                     ))
                   ) : (
-                    <option value={1}>Technical &amp; Co-curricular Cell</option>
+                    <option value={userCellId ?? 0}>{userCellName}</option>
                   )}
                 </select>
               </div>
