@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { verificationsApi, VerificationQueueStats } from "@/api/verifications.api";
 import { useActivities } from "@/api/activities.api";
 import { useCells } from "@/api/staff-cells.api";
+import { reportsApi } from "@/api/reports.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import {
   Users,
   CheckCircle2,
@@ -17,15 +20,10 @@ import {
 } from "lucide-react";
 
 export const AdminDashboardPage: React.FC = () => {
-  // Retrieve user session
-  let user: { fullName?: string; email?: string } = {
-    fullName: "Dr. Anjali Joshi",
-    email: "admin@imcc.mespune.in",
+  const user = getStoredUser() ?? {
+    fullName: "College Administrator",
+    email: "",
   };
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {}
 
   const [stats, setStats] = useState<VerificationQueueStats>({
     awaitingReviewCount: 0,
@@ -39,6 +37,11 @@ export const AdminDashboardPage: React.FC = () => {
 
   const { data: activities = [] } = useActivities();
   const { data: cellsList = [] } = useCells();
+  const { data: reportsSummaryRes } = useQuery({
+    queryKey: ["reports-summary"],
+    queryFn: () => reportsApi.getSummary(),
+  });
+  const engagedAlumniCount = reportsSummaryRes?.data?.alumni?.engaged ?? 0;
 
   useEffect(() => {
     verificationsApi
@@ -61,44 +64,10 @@ export const AdminDashboardPage: React.FC = () => {
   const totalAccepted = activities.reduce((acc, a) => acc + (a.acceptedCount || 0), 0);
   const totalAttended = activities.reduce((acc, a) => acc + (a.attendedCount || 0), 0);
 
-  const cellCounts =
-    cellsList.length > 0
-      ? cellsList.map((cell) => ({
-          name: cell.name,
-          count: activities.filter((a) => a.cellId === cell.cellId).length,
-        }))
-      : [
-          {
-            name: "Technical & Co-curricular Cell",
-            count: activities.filter(
-              (a) => a.cellName?.toLowerCase().includes("tech") || a.cellId === 1
-            ).length,
-          },
-          {
-            name: "Placement & Career Guidance Cell",
-            count: activities.filter(
-              (a) => a.cellName?.toLowerCase().includes("place") || a.cellId === 2
-            ).length,
-          },
-          {
-            name: "Cultural & Arts Cell",
-            count: activities.filter(
-              (a) => a.cellName?.toLowerCase().includes("cult") || a.cellId === 3
-            ).length,
-          },
-          {
-            name: "Sports & Athletics Cell",
-            count: activities.filter(
-              (a) => a.cellName?.toLowerCase().includes("sport") || a.cellId === 4
-            ).length,
-          },
-          {
-            name: "Entrepreneurship & Innovation Cell",
-            count: activities.filter(
-              (a) => a.cellName?.toLowerCase().includes("entrep") || a.cellId === 5
-            ).length,
-          },
-        ];
+  const cellCounts = cellsList.map((cell) => ({
+    name: cell.name,
+    count: activities.filter((a) => a.cellId === cell.cellId).length,
+  }));
 
   return (
     <div className="min-h-screen bg-[#F6F7FA] flex flex-col lg:flex-row">
@@ -121,7 +90,7 @@ export const AdminDashboardPage: React.FC = () => {
                 A stronger alumni community
               </h1>
               <p className="text-sm text-slate-500 mt-1">
-                Good morning, {user.fullName || "Dr. Joshi"}. Here's your college engagement
+                Good morning, {user.fullName || "Administrator"}. Here's your college engagement
                 overview.
               </p>
             </div>
@@ -199,10 +168,10 @@ export const AdminDashboardPage: React.FC = () => {
                   <Users className="h-4 w-4 text-blue-500" />
                 </div>
                 <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
-                  {stats.verifiedCount}
+                  {engagedAlumniCount}
                 </p>
               </div>
-              <p className="text-xs font-medium text-slate-500 mt-3">Registered alumni in system</p>
+              <p className="text-xs font-medium text-slate-500 mt-3">Unique alumni contributors</p>
             </div>
           </div>
 
@@ -318,16 +287,22 @@ export const AdminDashboardPage: React.FC = () => {
               <h3 className="text-base font-bold text-slate-900">Engagement by cell</h3>
               <p className="text-xs text-slate-500">Activities by cell</p>
 
-              <div className="divide-y divide-slate-100 text-sm">
-                {cellCounts.map((cell) => (
-                  <div key={cell.name} className="py-2.5 flex items-center justify-between">
-                    <span className="font-semibold text-slate-700">{cell.name}</span>
-                    <span className="font-mono text-xs font-bold text-slate-900">
-                      {cell.count} {cell.count === 1 ? "activity" : "activities"}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {cellCounts.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  No college cells configured yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 text-sm">
+                  {cellCounts.map((cell) => (
+                    <div key={cell.name} className="py-2.5 flex items-center justify-between">
+                      <span className="font-semibold text-slate-700">{cell.name}</span>
+                      <span className="font-mono text-xs font-bold text-slate-900">
+                        {cell.count} {cell.count === 1 ? "activity" : "activities"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Needs Your Attention */}

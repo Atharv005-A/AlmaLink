@@ -2,16 +2,13 @@ import React from "react";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { NotificationFeed } from "@/components/common/NotificationFeed";
+import { getStoredUser } from "@/lib/auth-storage";
 
 export const NotificationsPage: React.FC = () => {
-  let isCoordinator = window.location.pathname.startsWith("/coordinator");
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      isCoordinator = parsed.role === "CELL_COORDINATOR";
-    }
-  } catch {}
+  const currentUser = getStoredUser();
+  const isCoordinator = currentUser
+    ? currentUser.role === "CELL_COORDINATOR"
+    : window.location.pathname.startsWith("/coordinator");
 
   const rootHref = isCoordinator ? "/coordinator/dashboard" : "/admin/dashboard";
   const rootLabel = isCoordinator ? "Cell Workspace" : "Workspace";

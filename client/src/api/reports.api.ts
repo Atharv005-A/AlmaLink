@@ -12,6 +12,7 @@ export interface EngagementSummary {
     total: number;
     verified: number;
     pending: number;
+    engaged?: number;
     programBreakdown: Array<{ program: string; count: number }>;
   };
   activities: {

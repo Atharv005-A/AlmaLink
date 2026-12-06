@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { verificationsApi, VerificationDetailResponse } from "@/api/verifications.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle2, AlertCircle, XCircle, Loader2, Send } from "lucide-react";
 
@@ -29,11 +30,7 @@ export const VerificationReviewPage: React.FC = () => {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
 
-  let currentUser: { fullName?: string; role?: string } | null = null;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) currentUser = JSON.parse(raw);
-  } catch {}
+  const currentUser = getStoredUser();
 
   const fetchRecord = async () => {
     if (!id) return;
@@ -423,7 +420,7 @@ export const VerificationReviewPage: React.FC = () => {
                   <p>
                     Reviewed by{" "}
                     <strong className="text-slate-700">
-                      {currentUser?.fullName || "Dr. Anjali Joshi"}
+                      {currentUser?.fullName || "College Administrator"}
                     </strong>{" "}
                     · College Administrator
                   </p>
