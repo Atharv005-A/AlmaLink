@@ -48,10 +48,10 @@ function formatDate(isoString: string): string {
 export const FindAndInvitePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const activityId = parseInt(id || "106", 10);
+  const activityId = id ? parseInt(id, 10) : 0;
 
   // ── Fetch current activity & matchmaking list ──
-  const { data: activity } = useActivity(activityId);
+  const { data: activity } = useActivity(activityId || undefined);
   const { data: matches = [], isLoading } = useMatchmaking(activityId);
 
   // ── Role & Path Context ──
@@ -92,7 +92,9 @@ export const FindAndInvitePage: React.FC = () => {
       if (!query) return matchScorePass;
 
       const fullAlumnus = IMCC_DEMO_ALUMNI.find((a) => a.alumniId === alumnus.alumniId);
-      const skillsStr = fullAlumnus ? fullAlumnus.skills.join(" ").toLowerCase() : "";
+      const skillsSource =
+        alumnus.skills && alumnus.skills.length > 0 ? alumnus.skills : fullAlumnus?.skills || [];
+      const skillsStr = skillsSource.join(" ").toLowerCase();
 
       const nameMatch = alumnus.fullName.toLowerCase().includes(query);
       const orgMatch = (alumnus.organization || "").toLowerCase().includes(query);
@@ -140,7 +142,7 @@ export const FindAndInvitePage: React.FC = () => {
       {
         onSuccess: () => {
           setIsDispatchModalOpen(false);
-          navigate(`/coordinator/activities/${activityId}/invitations`);
+          navigate(`${basePath}/activities/${activityId}/invitations`);
         },
       }
     );
@@ -190,7 +192,7 @@ export const FindAndInvitePage: React.FC = () => {
 
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => navigate(`/coordinator/activities/${activityId}/invitations`)}
+                  onClick={() => navigate(`${basePath}/activities/${activityId}/invitations`)}
                   className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <Users className="h-4 w-4 text-slate-500" />
@@ -358,7 +360,8 @@ export const FindAndInvitePage: React.FC = () => {
                               {alumnus.fullName}
                             </h3>
                             <p className="text-xs text-slate-500 font-medium mt-0.5">
-                              {fullDetails?.program ?? "MCA"} Class of {alumnus.graduationYear} ·{" "}
+                              {alumnus.program || fullDetails?.program || "MCA"} Class of{" "}
+                              {alumnus.graduationYear} ·{" "}
                               <span className="text-slate-800 font-semibold">
                                 {alumnus.organization}
                               </span>
@@ -384,9 +387,9 @@ export const FindAndInvitePage: React.FC = () => {
                             Matched Skills ({alumnus.matchedTags.length}/{alumnus.totalRequiredTags}
                             )
                           </span>
-                          {fullDetails?.availability && (
+                          {(alumnus.availability || fullDetails?.availability) && (
                             <span className="text-slate-500 text-[11px] truncate max-w-[200px]">
-                              🕒 {fullDetails.availability}
+                              🕒 {alumnus.availability || fullDetails?.availability}
                             </span>
                           )}
                         </div>
@@ -403,7 +406,7 @@ export const FindAndInvitePage: React.FC = () => {
                           ))}
 
                           {/* Remaining skills in subtle slate */}
-                          {fullDetails?.skills
+                          {(alumnus.skills || fullDetails?.skills || [])
                             .filter((s) => !alumnus.matchedTags.includes(s))
                             .slice(0, 3)
                             .map((tag) => (

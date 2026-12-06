@@ -33,15 +33,8 @@ import { AdminHeader } from "@/components/layout/AdminHeader";
 
 import { createActivitySchema, CreateActivityInput } from "@almalink/shared";
 import { useCreateActivity, useActivityCategories } from "@/api/activities.api";
+import { useCells } from "@/api/staff-cells.api";
 import { cn } from "@/lib/utils";
-
-// Mock session — replace with useAuth() when AuthContext is ready
-const MOCK_SESSION = {
-  userId: 1,
-  role: "CELL_COORDINATOR" as const,
-  cellId: 1,
-  cellName: "Training & Placement Cell",
-};
 
 // ─── Expertise Tag Input (chip-style) ─────────────────────────────────────────
 /**
@@ -148,16 +141,16 @@ const inputClass = cn(
 // ─── Main Page Component ───────────────────────────────────────────────────────
 export const CreateActivityPage: React.FC = () => {
   const navigate = useNavigate();
-  const session = MOCK_SESSION;
 
-  // ── Fetch real activity categories for the dropdown ──
+  // ── Fetch real activity categories & cells ──
   const { data: categories = [], isLoading: loadingCategories } = useActivityCategories();
+  const { data: cellsList = [] } = useCells();
 
   // ── Mutation hook for creating the activity ──
   const { mutate: createActivity, isPending: isCreating } = useCreateActivity();
 
   // ── Role & Path Context ──
-  let user: { role?: string } | null = null;
+  let user: { role?: string; cellId?: number | null; cellName?: string | null } | null = null;
   try {
     const raw = localStorage.getItem("almalink_user");
     if (raw) user = JSON.parse(raw);
@@ -166,6 +159,9 @@ export const CreateActivityPage: React.FC = () => {
     ? user.role === "CELL_COORDINATOR"
     : window.location.pathname.startsWith("/coordinator");
   const basePath = isCoordinator ? "/coordinator" : "/admin";
+  const resolvedCellId = user?.cellId || cellsList[0]?.cellId || 1;
+  const resolvedCellName =
+    cellsList.find((c) => c.cellId === resolvedCellId)?.name || user?.cellName || "Assigned Cell";
 
   // ── React Hook Form setup with Zod validation ──
   // zodResolver connects Zod schema to React Hook Form automatically
@@ -178,7 +174,7 @@ export const CreateActivityPage: React.FC = () => {
   } = useForm<CreateActivityInput>({
     resolver: zodResolver(createActivitySchema),
     defaultValues: {
-      cellId: session.cellId,
+      cellId: resolvedCellId,
       pointsWeight: 10,
       requiredExpertise: [],
     },
@@ -223,7 +219,7 @@ export const CreateActivityPage: React.FC = () => {
               <div>
                 <h1 className="text-xl font-bold text-slate-900">Add New Event</h1>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  {session.cellName} · Activity will be saved as Draft
+                  {resolvedCellName} · Activity will be saved as Draft
                 </p>
               </div>
             </div>

@@ -50,10 +50,10 @@ export const InvitationTrackingPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: allActivities = [] } = useActivities();
-  const activityId = id ? parseInt(id, 10) : allActivities[0]?.activityId || 106;
+  const activityId = id ? parseInt(id, 10) : allActivities[0]?.activityId || 0;
 
   // ── Fetch Activity & Invitations ──
-  const { data: activity } = useActivity(activityId);
+  const { data: activity } = useActivity(activityId || undefined);
   const { data: invitations = [], isLoading } = useActivityInvitations(activityId);
 
   // ── Local Filter State ──
@@ -425,11 +425,17 @@ export const InvitationTrackingPage: React.FC = () => {
                   Start by dispatching invitations from the Find & Invite screen.
                 </p>
                 <button
-                  onClick={() => navigate(`/coordinator/activities/${activityId}/invite`)}
+                  onClick={() =>
+                    navigate(
+                      activityId
+                        ? `${basePath}/activities/${activityId}/invite`
+                        : `${basePath}/activities`
+                    )
+                  }
                   className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-iris text-white text-xs font-semibold hover:bg-brand-iris/90"
                 >
                   <UserPlus className="h-4 w-4" />
-                  Find & Invite Alumni
+                  {activityId ? "Find & Invite Alumni" : "Go to Activities"}
                 </button>
               </div>
             )}

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
+import { useAlumniProfile } from "@/api/alumni.api";
 import { ConfirmLogoutModal } from "@/components/common/ConfirmLogoutModal";
 import { getStoredUser } from "@/lib/auth-storage";
 import { Home, Mail, User, Bell, Menu, X, LogOut } from "lucide-react";
@@ -14,6 +15,7 @@ export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const { data: profile } = useAlumniProfile();
 
   // Determine active item from prop or pathname
   const currentActive =
@@ -27,21 +29,14 @@ export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
           : "home");
 
   const parsed = getStoredUser();
-  const user: { fullName?: string; email?: string; program?: string; graduationYear?: number } =
-    parsed
-      ? {
-          fullName: parsed.fullName || "Aarav Deshmukh",
-          program: parsed.program || "MCA",
-          graduationYear: parsed.graduationYear || 2024,
-        }
-      : {
-          fullName: "Aarav Deshmukh",
-          program: "MCA",
-          graduationYear: 2018,
-        };
+  const user = {
+    fullName: profile?.fullName || parsed?.fullName || "Alumni Member",
+    program: profile?.program || parsed?.program || "MCA",
+    graduationYear: profile?.graduationYear || parsed?.graduationYear || 2024,
+  };
 
   const getInitials = (name?: string) => {
-    if (!name) return "AD";
+    if (!name) return "AM";
     const parts = name.trim().split(/\s+/).filter(Boolean);
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();

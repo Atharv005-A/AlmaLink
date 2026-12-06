@@ -317,14 +317,17 @@ export function useLeaderboard(filters: {
           status: string;
           data: LeaderboardEntryDTO[];
         }>("/leaderboard", { params: filters });
-        if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
+        if (data?.data && Array.isArray(data.data)) {
           return data.data;
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.response) {
+          throw new Error(err.response.data?.message || "Failed to load leaderboard");
+        }
         console.warn("Using offline fallback for leaderboard", err);
       }
 
-      // Offline / dev fallback: filter initial dataset
+      // Offline / dev fallback when server is unreachable
       let filtered = [...INITIAL_LEADERBOARD_DATA];
       if (filters.batch) {
         filtered = filtered.filter((item) => item.graduationYear === filters.batch);
@@ -345,10 +348,13 @@ export function useAwardNominations(filters: { academicYear?: string; cellId?: n
           status: string;
           data: AwardNominationDTO[];
         }>("/awards/nominations", { params: filters });
-        if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
+        if (data?.data && Array.isArray(data.data)) {
           return data.data;
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.response) {
+          throw new Error(err.response.data?.message || "Failed to load nominations");
+        }
         console.warn("Using offline fallback for nominations", err);
       }
 
@@ -380,7 +386,10 @@ export function useCreateNomination() {
         }>("/awards/nominations", payload);
         return data.data;
       } catch (err: any) {
-        // Fallback simulation
+        if (err?.response) {
+          throw new Error(err.response.data?.message || "Failed to submit nomination");
+        }
+        // Offline fallback simulation
         const stored = localStorage.getItem("almalink_award_nominations");
         const list: AwardNominationDTO[] = stored ? JSON.parse(stored) : [...INITIAL_NOMINATIONS];
 
@@ -392,7 +401,7 @@ export function useCreateNomination() {
           alumniId: payload.alumniId,
           alumniName: "Nominated Alumnus",
           nominatedBy: 2,
-          nominatorName: "Prof. Meera Kulkarni",
+          nominatorName: "Staff Coordinator",
           justification: payload.justification,
           status: AwardNominationStatus.SUBMITTED,
           certificateUrl: null,
@@ -422,10 +431,13 @@ export function useAwardShortlist(academicYear = "2026-27") {
           status: string;
           data: AwardNominationDTO[];
         }>("/awards/shortlist", { params: { academicYear } });
-        if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
+        if (data?.data && Array.isArray(data.data)) {
           return data.data;
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.response) {
+          throw new Error(err.response.data?.message || "Failed to load shortlist");
+        }
         console.warn("Using offline fallback for shortlist", err);
       }
 
@@ -585,10 +597,13 @@ export function useAwardWinner(academicYear = "2026-27") {
           status: string;
           data: AwardNominationDTO | null;
         }>("/awards/winner", { params: { academicYear } });
-        if (data?.data) {
+        if (data && "data" in data) {
           return data.data;
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.response) {
+          throw new Error(err.response.data?.message || "Failed to load winner");
+        }
         console.warn("Using offline fallback for winner", err);
       }
 
@@ -599,12 +614,7 @@ export function useAwardWinner(academicYear = "2026-27") {
         } catch {}
       }
 
-      // Default mock winner: Prithviraj Patil
-      return {
-        ...INITIAL_NOMINATIONS[0],
-        status: AwardNominationStatus.WINNER,
-        certificateUrl: "/certificates/MES-IMCC-AWARD-2026-01.pdf",
-      };
+      return null;
     },
     staleTime: 1000 * 60 * 5,
   });

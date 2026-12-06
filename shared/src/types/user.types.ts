@@ -9,6 +9,10 @@ export interface UserSession {
   phone?: string | null;
   avatarUrl?: string | null;
   cellId?: number | null;
+  cellName?: string | null;
+  alumniId?: number | null;
+  program?: string | null;
+  graduationYear?: number | null;
   status: UserStatus;
 }
 

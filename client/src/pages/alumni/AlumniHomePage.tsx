@@ -10,8 +10,8 @@ export const AlumniHomePage: React.FC = () => {
   const [user, setUser] = useState<{
     fullName?: string;
     email?: string;
-    program?: string;
-    graduationYear?: number;
+    program?: string | null;
+    graduationYear?: number | null;
   } | null>(() => {
     try {
       const raw = localStorage.getItem("almalink_user");
@@ -32,82 +32,19 @@ export const AlumniHomePage: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  const fullName = dashboard?.fullName || user?.fullName || "Aarav Deshmukh";
+  const fullName = dashboard?.fullName || user?.fullName || "Alumni Member";
   const firstName = fullName.split(" ")[0];
 
-  // Derive metrics (fallback to standard initial IMCC demo balance if user has no records yet)
-  const approvedContributions = dashboard?.approvedContributions ?? 4;
-  const approvedPoints = dashboard?.approvedPoints ?? 180;
-  const pendingCount = dashboard?.pendingCount ?? 1;
+  // Live metrics from backend (no hardcoded mock numbers)
+  const approvedContributions = dashboard?.approvedContributions ?? 0;
+  const approvedPoints = dashboard?.approvedPoints ?? 0;
+  const pendingCount = dashboard?.pendingCount ?? 0;
 
-  const nextVisit = dashboard?.nextCampusVisit;
-  const waitingInvite = dashboard?.waitingInvitation;
+  const nextVisit = dashboard?.nextCampusVisit ?? null;
+  const waitingInvite = dashboard?.waitingInvitation ?? null;
 
-  const historyItems =
-    dashboard?.contributionHistory && dashboard.contributionHistory.length > 0
-      ? dashboard.contributionHistory
-      : [
-          {
-            participationId: 1,
-            date: "2026-08-12T10:00:00.000Z",
-            activityTitle: "Cloud engineering workshop",
-            cellName: "Technical",
-            categoryName: "Workshop",
-            points: 60,
-            status: "Approved",
-          },
-          {
-            participationId: 2,
-            date: "2026-09-05T10:00:00.000Z",
-            activityTitle: "Hack for Pune",
-            cellName: "Technical",
-            categoryName: "Hackathon judge",
-            points: 50,
-            status: "Approved",
-          },
-          {
-            participationId: 3,
-            date: "2026-07-17T10:00:00.000Z",
-            activityTitle: "Careers in product engineering",
-            cellName: "Placement",
-            categoryName: "Guest lecture",
-            points: 40,
-            status: "Approved",
-          },
-          {
-            participationId: 4,
-            date: "2026-09-18T10:00:00.000Z",
-            activityTitle: "Career readiness day",
-            cellName: "Placement",
-            categoryName: "Mock interview",
-            points: 30,
-            status: "Approved",
-          },
-        ];
-
-  const pendingItems =
-    dashboard?.pendingRecords && dashboard.pendingRecords.length > 0
-      ? dashboard.pendingRecords
-      : [
-          {
-            invitationId: 1,
-            date: "2026-09-24T10:00:00.000Z",
-            activityTitle: "Advanced cloud lab",
-            cellName: "Technical",
-            categoryName: "Workshop · Awaiting admin review",
-            points: 0,
-            status: "Pending",
-          },
-          {
-            invitationId: 2,
-            date: "2026-09-10T10:00:00.000Z",
-            activityTitle: "Sports alumni meetup",
-            cellName: "Sports",
-            categoryName: "No-show · Inactive record",
-            points: 0,
-            status: "Rejected",
-          },
-        ];
+  const historyItems = dashboard?.contributionHistory ?? [];
+  const pendingItems = dashboard?.pendingRecords ?? [];
 
   const totalCalculatedPoints = historyItems
     .filter((h) => h.status === "Approved")
@@ -219,32 +156,14 @@ export const AlumniHomePage: React.FC = () => {
                     </div>
                   </>
                 ) : (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        Accepted
-                      </span>
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
-                        Technical
-                      </span>
-                    </div>
-
-                    <h3 className="text-lg font-bold text-slate-900">AI for Industry</h3>
-
-                    <div className="text-xs text-slate-600 space-y-0.5">
-                      <p className="font-semibold text-slate-800">
-                        23 Oct 2026 · 10:00 AM – 1:00 PM
-                      </p>
-                      <p className="text-slate-500">Computer Lab 2 · IMCC, Pune</p>
-                    </div>
-
-                    <div className="text-xs text-slate-500 pt-1 space-y-0.5 border-t border-slate-100">
-                      <p>Workshop facilitator · Prof. Meera Kulkarni</p>
-                      <p className="text-[11px] text-slate-400">
-                        Please arrive 15 minutes early. Bring your laptop.
-                      </p>
-                    </div>
-                  </>
+                  <div className="py-6 text-center text-xs text-slate-500 space-y-1">
+                    <p className="font-semibold text-slate-700">
+                      No upcoming campus visit scheduled
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      When you accept an activity invitation, your campus schedule will appear here.
+                    </p>
+                  </div>
                 )}
               </div>
 
@@ -289,20 +208,12 @@ export const AlumniHomePage: React.FC = () => {
                     </div>
                   </>
                 ) : (
-                  <>
-                    <h3 className="text-base font-bold text-slate-900">Mock interview clinic</h3>
-
-                    <div className="text-xs text-slate-600 space-y-0.5">
-                      <p className="font-medium text-slate-700">30 Oct 2026 · Placement cell</p>
-                      <p className="text-slate-500">Reply by 25 Oct, 6:00 PM</p>
-                    </div>
-
-                    <div>
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
-                        Sent
-                      </span>
-                    </div>
-                  </>
+                  <div className="py-6 text-center text-xs text-slate-500 space-y-1">
+                    <p className="font-semibold text-slate-700">No invitations awaiting RSVP</p>
+                    <p className="text-[11px] text-slate-400">
+                      New invitations matching your skills will show up here.
+                    </p>
+                  </div>
                 )}
               </div>
 
@@ -339,30 +250,38 @@ export const AlumniHomePage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
-                  {historyItems.map((item, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-3.5 px-5 text-slate-600 whitespace-nowrap">
-                        {new Date(item.date).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </td>
-                      <td className="py-3.5 px-5 font-semibold text-slate-900">
-                        {item.activityTitle}
-                      </td>
-                      <td className="py-3.5 px-5 text-slate-600">
-                        {item.categoryName} · {item.cellName}
-                      </td>
-                      <td className="py-3.5 px-5 font-bold text-slate-900">{item.points}</td>
-                      <td className="py-3.5 px-5">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                          {item.status}
-                        </span>
+                  {historyItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
+                        No approved contributions recorded yet.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    historyItems.map((item, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="py-3.5 px-5 text-slate-600 whitespace-nowrap">
+                          {new Date(item.date).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </td>
+                        <td className="py-3.5 px-5 font-semibold text-slate-900">
+                          {item.activityTitle}
+                        </td>
+                        <td className="py-3.5 px-5 text-slate-600">
+                          {item.categoryName} · {item.cellName}
+                        </td>
+                        <td className="py-3.5 px-5 font-bold text-slate-900">{item.points}</td>
+                        <td className="py-3.5 px-5">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                            {item.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -390,40 +309,48 @@ export const AlumniHomePage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
-                  {pendingItems.map((item, idx) => {
-                    const isRejected = item.status === "Rejected";
-                    return (
-                      <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
-                        <td className="py-3.5 px-5 text-slate-600 whitespace-nowrap">
-                          {new Date(item.date).toLocaleDateString("en-IN", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </td>
-                        <td className="py-3.5 px-5 font-semibold text-slate-900">
-                          {item.activityTitle}
-                        </td>
-                        <td className="py-3.5 px-5 text-slate-600">
-                          {item.categoryName} · {item.cellName}
-                        </td>
-                        <td className="py-3.5 px-5 font-bold text-slate-900">{item.points}</td>
-                        <td className="py-3.5 px-5">
-                          {isRejected ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                              <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-                              Rejected
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                              <Clock className="h-3 w-3 text-amber-600" />
-                              Pending
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {pendingItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
+                        No pending participation records right now.
+                      </td>
+                    </tr>
+                  ) : (
+                    pendingItems.map((item, idx) => {
+                      const isRejected = item.status === "Rejected";
+                      return (
+                        <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
+                          <td className="py-3.5 px-5 text-slate-600 whitespace-nowrap">
+                            {new Date(item.date).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </td>
+                          <td className="py-3.5 px-5 font-semibold text-slate-900">
+                            {item.activityTitle}
+                          </td>
+                          <td className="py-3.5 px-5 text-slate-600">
+                            {item.categoryName} · {item.cellName}
+                          </td>
+                          <td className="py-3.5 px-5 font-bold text-slate-900">{item.points}</td>
+                          <td className="py-3.5 px-5">
+                            {isRejected ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                                Rejected
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                <Clock className="h-3 w-3 text-amber-600" />
+                                Pending
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

@@ -3,33 +3,45 @@ import { Link } from "react-router-dom";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { useActivities } from "@/api/activities.api";
+import { useCells } from "@/api/staff-cells.api";
 import { Calendar, Clock, Plus, ShieldCheck, CheckCircle2, AlertCircle } from "lucide-react";
 
 export const CoordinatorDashboardPage: React.FC = () => {
-  let user: { fullName?: string; email?: string } = {
-    fullName: "Prof. Meera Kulkarni",
-    email: "meera.tech@imcc.mespune.in",
+  let user: {
+    fullName?: string;
+    email?: string;
+    cellId?: number | null;
+    cellName?: string | null;
+  } = {
+    fullName: "Cell Coordinator",
+    email: "",
   };
   try {
     const raw = localStorage.getItem("almalink_user");
     if (raw) user = JSON.parse(raw);
   } catch {}
 
-  const { data: activities = [] } = useActivities();
-  const cellActivities = activities.filter(
-    (a) => a.cellName?.toLowerCase().includes("tech") || a.cellId === 1
-  );
+  const { data: cellsList = [] } = useCells();
+  const coordinatorCellId = user.cellId || 1;
+  const currentCell = cellsList.find((c) => c.cellId === coordinatorCellId);
+  const cellDisplayName = currentCell?.name || user.cellName || "Assigned Cell";
+
+  const { data: activities = [] } = useActivities({ cellId: coordinatorCellId });
+  const cellActivities = activities.filter((a) => a.cellId === coordinatorCellId);
 
   const totalInvited = cellActivities.reduce((acc, a) => acc + (a.invitedCount || 0), 0);
   const totalAccepted = cellActivities.reduce((acc, a) => acc + (a.acceptedCount || 0), 0);
   const waitingResponses = Math.max(0, totalInvited - totalAccepted);
   const approvedParticipationsCount = cellActivities.reduce(
-    (acc, a) => acc + (a.status === "COMPLETED" ? a.acceptedCount || 1 : 0),
+    (acc, a) => acc + (a.attendedCount ?? (a.status === "COMPLETED" ? a.acceptedCount || 0 : 0)),
     0
   );
-  const pendingAttendanceCount = cellActivities.filter(
-    (a) => a.status === "ONGOING" || (a.status === "COMPLETED" && !a.acceptedCount)
-  ).length;
+  const activitiesToReview = cellActivities.filter(
+    (a) =>
+      a.status === "ONGOING" ||
+      (a.status === "COMPLETED" && !(a.attendedCount && a.attendedCount > 0))
+  );
+  const pendingAttendanceCount = activitiesToReview.length;
 
   return (
     <div className="min-h-screen bg-[#F6F7FA] flex flex-col lg:flex-row">
@@ -41,7 +53,7 @@ export const CoordinatorDashboardPage: React.FC = () => {
         <AdminHeader
           breadcrumbs={[
             { label: "Workspace", href: "/coordinator/dashboard" },
-            { label: "Technical Cell Dashboard" },
+            { label: `${cellDisplayName} Dashboard` },
           ]}
         />
 
@@ -51,10 +63,10 @@ export const CoordinatorDashboardPage: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Your Technical cell workspace
+                Your {cellDisplayName} workspace
               </h1>
               <p className="text-sm text-slate-500 mt-1">
-                Welcome, {user.fullName || "Prof. Meera Kulkarni"}. Coordinate expertise, not
+                Welcome, {user.fullName || "Cell Coordinator"}. Coordinate expertise, not
                 spreadsheets.
               </p>
             </div>
@@ -71,9 +83,9 @@ export const CoordinatorDashboardPage: React.FC = () => {
           <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-blue-900 flex items-start gap-3">
             <ShieldCheck className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <strong>Assigned cell · Technical:</strong> Activities, invitations, and participation
-              records shown here belong to Technical Cell only. High-value scores, corrections, and
-              faculty awards go to the college administrator.
+              <strong>Assigned cell · {cellDisplayName}:</strong> Activities, invitations, and
+              participation records shown here belong to {cellDisplayName} only. High-value scores,
+              corrections, and faculty awards go to the college administrator.
             </p>
           </div>
 
@@ -87,7 +99,7 @@ export const CoordinatorDashboardPage: React.FC = () => {
               <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
                 {cellActivities.length}
               </p>
-              <p className="text-xs text-slate-500 mt-1">Technical cell only</p>
+              <p className="text-xs text-slate-500 mt-1">{cellDisplayName} only</p>
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5">
@@ -190,27 +202,52 @@ export const CoordinatorDashboardPage: React.FC = () => {
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">Participation to review</h3>
-              <span className="text-xs text-slate-500">Technical cell records</span>
+              <span className="text-xs text-slate-500">{cellDisplayName} records</span>
             </div>
 
-            <div className="py-8 text-center flex flex-col items-center justify-center">
-              <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
-                <CheckCircle2 className="h-5 w-5" />
+            {activitiesToReview.length === 0 ? (
+              <div className="py-8 text-center flex flex-col items-center justify-center">
+                <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+                <p className="text-xs font-semibold text-slate-700">
+                  No participation records to review
+                </p>
+                <p className="text-[11px] text-slate-400 max-w-xs mt-0.5">
+                  Attendance scoring and participation records will appear here after events
+                  conclude.
+                </p>
               </div>
-              <p className="text-xs font-semibold text-slate-700">
-                No participation records to review
-              </p>
-              <p className="text-[11px] text-slate-400 max-w-xs mt-0.5">
-                Attendance scoring and participation records will appear here after events conclude.
-              </p>
-            </div>
+            ) : (
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl text-xs">
+                {activitiesToReview.map((act) => (
+                  <div
+                    key={act.activityId}
+                    className="p-3.5 flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="font-semibold text-slate-900">{act.title}</p>
+                      <p className="text-slate-500 mt-0.5">
+                        {act.acceptedCount || 0} confirmed alumni · {act.pointsWeight} pts
+                      </p>
+                    </div>
+                    <Link
+                      to={`/coordinator/activities/${act.activityId}/participation`}
+                      className="px-3 py-1.5 rounded-lg bg-brand-iris/10 text-brand-iris font-semibold hover:bg-brand-iris hover:text-white transition-colors"
+                    >
+                      Record Attendance
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Footer */}
           <div className="p-4 rounded-xl bg-slate-100/70 border border-slate-200/80 text-xs text-slate-600 flex items-center justify-between">
             <span>
-              Normal entries within the rubric can be approved by you for Technical. Contributions
-              outside your assigned cell remain hidden.
+              Normal entries within the rubric can be approved by you for {cellDisplayName}.
+              Contributions outside your assigned cell remain hidden.
             </span>
             <span className="text-[11px] text-slate-400 font-medium">
               MES IMCC Pune · 2026–2027

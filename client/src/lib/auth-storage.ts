@@ -10,8 +10,10 @@ export interface StoredUserSession {
   avatarUrl?: string | null;
   role?: string;
   cellId?: number | null;
-  program?: string;
-  graduationYear?: number;
+  cellName?: string | null;
+  alumniId?: number | null;
+  program?: string | null;
+  graduationYear?: number | null;
   alumniVerificationStatus?: string | null;
 }
 

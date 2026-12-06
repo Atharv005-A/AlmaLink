@@ -1,6 +1,8 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
+import { useAlumniProfile } from "@/api/alumni.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { NotificationBell } from "@/components/common/NotificationBell";
 import { HeaderUserMenu } from "@/components/common/HeaderUserMenu";
 import { User } from "lucide-react";
@@ -13,36 +15,19 @@ export const AlumniHeader: React.FC<AlumniHeaderProps> = ({
   breadcrumbs = [{ label: "My account", href: "/alumni/home" }, { label: "Home & contributions" }],
 }) => {
   const navigate = useNavigate();
+  const { data: profile } = useAlumniProfile();
+  const storedUser = getStoredUser();
 
-  let user: {
-    fullName?: string;
-    email?: string;
-    role?: string;
-    program?: string;
-    graduationYear?: number;
-  } = {
-    fullName: "Aarav Deshmukh",
-    email: "aarav.deshmukh@gmail.com",
-    role: "ALUMNI",
-    program: "MCA",
-    graduationYear: 2018,
+  const user = {
+    fullName: profile?.fullName || storedUser?.fullName || "Alumni Member",
+    email: profile?.email || storedUser?.email || "",
+    role: storedUser?.role || "ALUMNI",
+    program: profile?.program || storedUser?.program || "MCA",
+    graduationYear: profile?.graduationYear || storedUser?.graduationYear || 2024,
   };
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      user = {
-        fullName: parsed.fullName || "Aarav Deshmukh",
-        email: parsed.email || "aarav.deshmukh@gmail.com",
-        role: parsed.role || "ALUMNI",
-        program: parsed.program || "MCA",
-        graduationYear: parsed.graduationYear || 2024,
-      };
-    }
-  } catch {}
 
   const getInitials = (name?: string) => {
-    if (!name) return "AD";
+    if (!name) return "AM";
     const parts = name.trim().split(/\s+/).filter(Boolean);
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
@@ -56,7 +41,7 @@ export const AlumniHeader: React.FC<AlumniHeaderProps> = ({
   };
 
   return (
-    <header className="h-14 bg-[#161D2C] border-b border-[#2A3448] px-6 sm:px-8 flex items-center justify-between sticky top-0 z-30">
+    <header className="h-14 shrink-0 bg-[#161D2C] border-b border-[#2A3448] px-6 sm:px-8 flex items-center justify-between sticky top-0 z-30">
       {/* Left: Breadcrumbs */}
       <nav className="flex items-center gap-2 pl-10 lg:pl-0 text-sm">
         {breadcrumbs.map((crumb, idx) => {
@@ -87,7 +72,7 @@ export const AlumniHeader: React.FC<AlumniHeaderProps> = ({
 
         <HeaderUserMenu
           initials={getInitials(user.fullName)}
-          fullName={user.fullName || "Aarav Deshmukh"}
+          fullName={user.fullName || "Alumni Member"}
           subtitle={`${user.program || "MCA"} · Class of ${user.graduationYear || 2024}`}
           email={user.email}
           menuItems={[

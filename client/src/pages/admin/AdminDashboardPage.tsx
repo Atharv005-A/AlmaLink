@@ -4,6 +4,7 @@ import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { verificationsApi, VerificationQueueStats } from "@/api/verifications.api";
 import { useActivities } from "@/api/activities.api";
+import { useCells } from "@/api/staff-cells.api";
 import {
   Users,
   CheckCircle2,
@@ -37,6 +38,7 @@ export const AdminDashboardPage: React.FC = () => {
   });
 
   const { data: activities = [] } = useActivities();
+  const { data: cellsList = [] } = useCells();
 
   useEffect(() => {
     verificationsApi
@@ -59,34 +61,44 @@ export const AdminDashboardPage: React.FC = () => {
   const totalAccepted = activities.reduce((acc, a) => acc + (a.acceptedCount || 0), 0);
   const totalAttended = activities.reduce((acc, a) => acc + (a.attendedCount || 0), 0);
 
-  const cellCounts = [
-    {
-      name: "Technical Cell",
-      count: activities.filter((a) => a.cellName?.toLowerCase().includes("tech") || a.cellId === 1)
-        .length,
-    },
-    {
-      name: "Placement Cell",
-      count: activities.filter((a) => a.cellName?.toLowerCase().includes("place") || a.cellId === 2)
-        .length,
-    },
-    {
-      name: "Cultural Cell",
-      count: activities.filter((a) => a.cellName?.toLowerCase().includes("cult") || a.cellId === 3)
-        .length,
-    },
-    {
-      name: "Sports Cell",
-      count: activities.filter((a) => a.cellName?.toLowerCase().includes("sport") || a.cellId === 4)
-        .length,
-    },
-    {
-      name: "Entrepreneurship Cell",
-      count: activities.filter(
-        (a) => a.cellName?.toLowerCase().includes("entrep") || a.cellId === 5
-      ).length,
-    },
-  ];
+  const cellCounts =
+    cellsList.length > 0
+      ? cellsList.map((cell) => ({
+          name: cell.name,
+          count: activities.filter((a) => a.cellId === cell.cellId).length,
+        }))
+      : [
+          {
+            name: "Technical & Co-curricular Cell",
+            count: activities.filter(
+              (a) => a.cellName?.toLowerCase().includes("tech") || a.cellId === 1
+            ).length,
+          },
+          {
+            name: "Placement & Career Guidance Cell",
+            count: activities.filter(
+              (a) => a.cellName?.toLowerCase().includes("place") || a.cellId === 2
+            ).length,
+          },
+          {
+            name: "Cultural & Arts Cell",
+            count: activities.filter(
+              (a) => a.cellName?.toLowerCase().includes("cult") || a.cellId === 3
+            ).length,
+          },
+          {
+            name: "Sports & Athletics Cell",
+            count: activities.filter(
+              (a) => a.cellName?.toLowerCase().includes("sport") || a.cellId === 4
+            ).length,
+          },
+          {
+            name: "Entrepreneurship & Innovation Cell",
+            count: activities.filter(
+              (a) => a.cellName?.toLowerCase().includes("entrep") || a.cellId === 5
+            ).length,
+          },
+        ];
 
   return (
     <div className="min-h-screen bg-[#F6F7FA] flex flex-col lg:flex-row">
@@ -210,16 +222,39 @@ export const AdminDashboardPage: React.FC = () => {
                 <TrendingUp className="h-5 w-5 text-slate-400" />
               </div>
 
-              <div className="py-10 text-center flex flex-col items-center justify-center">
-                <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
-                  <TrendingUp className="h-5 w-5" />
+              {totalAttended > 0 ? (
+                <div className="space-y-3 py-4">
+                  <div className="flex items-center justify-between p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                    <div>
+                      <p className="text-xs font-medium text-emerald-700">
+                        Verified Participations
+                      </p>
+                      <p className="text-2xl font-bold text-emerald-900 font-mono mt-0.5">
+                        {totalAttended} records
+                      </p>
+                    </div>
+                    <Link
+                      to="/admin/reports"
+                      className="text-xs font-semibold text-emerald-700 hover:underline"
+                    >
+                      View full report →
+                    </Link>
+                  </div>
                 </div>
-                <p className="text-xs font-semibold text-slate-700">No participation records yet</p>
-                <p className="text-[11px] text-slate-400 max-w-xs mt-0.5">
-                  As alumni attend campus activities and attendance is verified, trends will appear
-                  here.
-                </p>
-              </div>
+              ) : (
+                <div className="py-10 text-center flex flex-col items-center justify-center">
+                  <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
+                    <TrendingUp className="h-5 w-5" />
+                  </div>
+                  <p className="text-xs font-semibold text-slate-700">
+                    No participation records yet
+                  </p>
+                  <p className="text-[11px] text-slate-400 max-w-xs mt-0.5">
+                    As alumni attend campus activities and attendance is verified, trends will
+                    appear here.
+                  </p>
+                </div>
+              )}
 
               <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
                 Only approved, verified participation is included.
