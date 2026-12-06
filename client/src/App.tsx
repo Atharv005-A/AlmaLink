@@ -315,6 +315,16 @@ export const App: React.FC = () => {
             }
           />
           <Route
+            path="/coordinator/alumni/:id"
+            element={
+              <ProtectedRoute
+                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
+              >
+                <AlumniDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/alumni/:id"
             element={
               <ProtectedRoute

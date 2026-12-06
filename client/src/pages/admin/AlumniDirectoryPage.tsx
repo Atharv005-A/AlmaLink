@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { Role } from "@almalink/shared";
+import { getStoredUser } from "@/lib/auth-storage";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { alumniDirectoryApi } from "@/api/alumni-directory.api";
@@ -20,6 +22,12 @@ import {
 } from "lucide-react";
 
 export const AlumniDirectoryPage: React.FC = () => {
+  const currentUser = getStoredUser<{ role?: Role | string }>();
+  const isCoordinator = currentUser
+    ? currentUser.role === Role.CELL_COORDINATOR
+    : window.location.pathname.startsWith("/coordinator");
+  const workspaceBase = isCoordinator ? "/coordinator" : "/admin";
+
   const [search, setSearch] = useState("");
   const [program, setProgram] = useState("ALL");
   const [status, setStatus] = useState("ALL");
@@ -87,7 +95,10 @@ export const AlumniDirectoryPage: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         <AdminHeader
           breadcrumbs={[
-            { label: "Admin", href: "/admin/dashboard" },
+            {
+              label: isCoordinator ? "Cell Workspace" : "Admin",
+              href: `${workspaceBase}/dashboard`,
+            },
             { label: "Alumni Directory" },
           ]}
         />
@@ -351,7 +362,7 @@ export const AlumniDirectoryPage: React.FC = () => {
 
                         <td className="py-3.5 px-4 text-right">
                           <Link
-                            to={`/admin/alumni/${a.alumniId}`}
+                            to={`${workspaceBase}/alumni/${a.alumniId}`}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-brand-iris bg-brand-iris/10 hover:bg-brand-iris/20 transition-colors"
                           >
                             <Eye className="h-3.5 w-3.5" />

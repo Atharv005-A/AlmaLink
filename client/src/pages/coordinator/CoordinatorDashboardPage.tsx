@@ -3,37 +3,26 @@ import { Link } from "react-router-dom";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { useActivities } from "@/api/activities.api";
-import { useCells } from "@/api/staff-cells.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { Calendar, Clock, Plus, ShieldCheck, CheckCircle2, AlertCircle } from "lucide-react";
 
 export const CoordinatorDashboardPage: React.FC = () => {
-  let user: {
-    fullName?: string;
-    email?: string;
-    cellId?: number | null;
-    cellName?: string | null;
-  } = {
-    fullName: "Cell Coordinator",
-    email: "",
-  };
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {}
+  const user = getStoredUser();
+  const coordinatorCellId = user?.cellId ?? undefined;
+  const cellDisplayName = user?.cellName || "Assigned Cell";
 
-  const { data: cellsList = [] } = useCells();
-  const coordinatorCellId = user.cellId || 1;
-  const currentCell = cellsList.find((c) => c.cellId === coordinatorCellId);
-  const cellDisplayName = currentCell?.name || user.cellName || "Assigned Cell";
-
-  const { data: activities = [] } = useActivities({ cellId: coordinatorCellId });
-  const cellActivities = activities.filter((a) => a.cellId === coordinatorCellId);
+  const { data: activities = [] } = useActivities(
+    coordinatorCellId ? { cellId: coordinatorCellId } : {}
+  );
+  const cellActivities = coordinatorCellId
+    ? activities.filter((a) => a.cellId === coordinatorCellId)
+    : activities;
 
   const totalInvited = cellActivities.reduce((acc, a) => acc + (a.invitedCount || 0), 0);
   const totalAccepted = cellActivities.reduce((acc, a) => acc + (a.acceptedCount || 0), 0);
   const waitingResponses = Math.max(0, totalInvited - totalAccepted);
   const approvedParticipationsCount = cellActivities.reduce(
-    (acc, a) => acc + (a.attendedCount ?? (a.status === "COMPLETED" ? a.acceptedCount || 0 : 0)),
+    (acc, a) => acc + (a.attendedCount || 0),
     0
   );
   const activitiesToReview = cellActivities.filter(
@@ -66,7 +55,7 @@ export const CoordinatorDashboardPage: React.FC = () => {
                 Your {cellDisplayName} workspace
               </h1>
               <p className="text-sm text-slate-500 mt-1">
-                Welcome, {user.fullName || "Cell Coordinator"}. Coordinate expertise, not
+                Welcome, {user?.fullName || "Cell Coordinator"}. Coordinate expertise, not
                 spreadsheets.
               </p>
             </div>
@@ -84,8 +73,8 @@ export const CoordinatorDashboardPage: React.FC = () => {
             <ShieldCheck className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
               <strong>Assigned cell · {cellDisplayName}:</strong> Activities, invitations, and
-              participation records shown here belong to {cellDisplayName} only. High-value scores,
-              corrections, and faculty awards go to the college administrator.
+              participation records shown here belong to {cellDisplayName} only. Institutional
+              scoring policies and annual awards are overseen by college administration.
             </p>
           </div>
 
@@ -170,28 +159,49 @@ export const CoordinatorDashboardPage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-xs">
-                    {cellActivities.map((act) => (
-                      <tr key={act.activityId}>
-                        <td className="py-3 px-4 font-semibold text-slate-900">{act.title}</td>
-                        <td className="py-3 px-4 text-slate-500">
-                          {act.startAt
-                            ? new Date(act.startAt).toLocaleDateString("en-IN", {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              })
-                            : "TBD"}
-                        </td>
-                        <td className="py-3 px-4 text-emerald-700 font-semibold">
-                          {act.acceptedCount || 0} / {act.invitedCount || 0} accepted
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                            {act.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {cellActivities.map((act) => {
+                      const invited = act.invitedCount || 0;
+                      const accepted = act.acceptedCount || 0;
+                      const rsvpPercent =
+                        invited > 0 ? Math.min(100, Math.round((accepted / invited) * 100)) : 0;
+                      return (
+                        <tr key={act.activityId}>
+                          <td className="py-3 px-4 font-semibold text-slate-900">{act.title}</td>
+                          <td className="py-3 px-4 text-slate-500">
+                            {act.startAt
+                              ? new Date(act.startAt).toLocaleDateString("en-IN", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                })
+                              : "TBD"}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="space-y-1 min-w-[140px]">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-emerald-700 font-semibold">
+                                  {accepted} / {invited} accepted
+                                </span>
+                                {invited > 0 && (
+                                  <span className="text-slate-400 font-mono">{rsvpPercent}%</span>
+                                )}
+                              </div>
+                              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-emerald-500 transition-all"
+                                  style={{ width: `${rsvpPercent}%` }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                              {act.status}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
