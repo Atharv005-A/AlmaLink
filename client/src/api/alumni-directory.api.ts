@@ -72,4 +72,36 @@ export const alumniDirectoryApi = {
     const res = await apiClient.get<{ status: string; data: AlumniDetail }>(`/alumni/${id}`);
     return res.data;
   },
+
+  updateAlumniByAdmin: async (
+    id: number | string,
+    payload: {
+      fullName?: string;
+      phone?: string;
+      program?: string;
+      graduationYear?: number;
+      organization?: string;
+      designation?: string;
+      industry?: string;
+      linkedinUrl?: string;
+      availability?: string;
+    }
+  ): Promise<{ status: string; message: string }> => {
+    const res = await apiClient.patch<{ status: string; message: string }>(
+      `/alumni/${id}`,
+      payload
+    );
+    return res.data;
+  },
+
+  updateAlumniStatus: async (
+    id: number | string,
+    payload: { status: "ACTIVE" | "ARCHIVED"; reason?: string }
+  ): Promise<{ status: string; message: string }> => {
+    const res = await apiClient.patch<{ status: string; message: string }>(
+      `/alumni/${id}/status`,
+      payload
+    );
+    return res.data;
+  },
 };

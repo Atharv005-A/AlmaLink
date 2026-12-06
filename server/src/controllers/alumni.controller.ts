@@ -6,9 +6,23 @@ import {
   matchesSkillQuery,
   parsePositiveIntQuery,
 } from "../utils/alumni-query.js";
-import { AuditAction, Role } from "@almalink/shared";
+import {
+  AdminAlumniStatusInput,
+  AdminAlumniUpdateInput,
+  AuditAction,
+  Role,
+} from "@almalink/shared";
 
 export class AlumniController {
+  private static getClientIp(req: Request): string {
+    return (
+      ((req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || "127.0.0.1")
+        .split(",")[0]
+        ?.trim()
+        .slice(0, 45) || "127.0.0.1"
+    );
+  }
+
   private static parsePositiveId(raw: string): number | null {
     return parsePositiveIntQuery(raw) ?? null;
   }
@@ -583,6 +597,213 @@ export class AlumniController {
     } catch (err: unknown) {
       console.error("[ALUMNI GET BY ID ERROR]:", err);
       res.status(500).json({ status: "error", message: "Failed to fetch alumnus details." });
+    }
+  }
+
+  /**
+   * PATCH /api/alumni/:id
+   * Admin edits an alumnus profile & contact metadata
+   */
+  static async updateAlumniByAdmin(req: Request, res: Response): Promise<void> {
+    try {
+      const adminUserId = req.user?.userId;
+      const alumniId = AlumniController.parsePositiveId(req.params.id);
+      if (!adminUserId || !alumniId) {
+        res.status(400).json({ status: "fail", message: "Invalid request parameters." });
+        return;
+      }
+
+      const existing = await prisma.alumniProfile.findUnique({
+        where: { alumniId },
+        include: { user: { select: { userId: true, fullName: true, phone: true } } },
+      });
+
+      if (!existing) {
+        res.status(404).json({ status: "fail", message: "Alumnus not found." });
+        return;
+      }
+
+      const payload = req.body as AdminAlumniUpdateInput;
+      const clientIp = AlumniController.getClientIp(req);
+
+      const updated = await prisma.$transaction(async (tx) => {
+        if (payload.fullName !== undefined || payload.phone !== undefined) {
+          await tx.user.update({
+            where: { userId: existing.userId },
+            data: {
+              ...(payload.fullName !== undefined ? { fullName: payload.fullName.trim() } : {}),
+              ...(payload.phone !== undefined ? { phone: payload.phone.trim() } : {}),
+            },
+          });
+        }
+
+        const nextProfile = await tx.alumniProfile.update({
+          where: { alumniId },
+          data: {
+            ...(payload.program !== undefined ? { program: payload.program.trim() } : {}),
+            ...(payload.graduationYear !== undefined
+              ? { graduationYear: payload.graduationYear }
+              : {}),
+            ...(payload.organization !== undefined
+              ? { organization: payload.organization.trim() || null }
+              : {}),
+            ...(payload.designation !== undefined
+              ? { designation: payload.designation.trim() || null }
+              : {}),
+            ...(payload.industry !== undefined
+              ? { industry: payload.industry.trim() || null }
+              : {}),
+            ...(payload.linkedinUrl !== undefined
+              ? { linkedinUrl: payload.linkedinUrl.trim() || null }
+              : {}),
+            ...(payload.experienceYears !== undefined
+              ? { experienceYears: payload.experienceYears }
+              : {}),
+            ...(payload.skills !== undefined ? { skills: payload.skills } : {}),
+            ...(payload.expertise !== undefined ? { expertise: payload.expertise } : {}),
+            ...(payload.preferredActivities !== undefined
+              ? { preferredActivities: payload.preferredActivities }
+              : {}),
+            ...(payload.preferredFormat !== undefined
+              ? { preferredFormat: payload.preferredFormat }
+              : {}),
+            ...(payload.availability !== undefined
+              ? { availability: payload.availability.trim() || null }
+              : {}),
+            ...(payload.areaOfInterest !== undefined
+              ? { areaOfInterest: payload.areaOfInterest.trim() || null }
+              : {}),
+            ...(payload.willingToParticipate !== undefined
+              ? { willingToParticipate: payload.willingToParticipate }
+              : {}),
+          },
+          include: {
+            user: {
+              select: {
+                userId: true,
+                fullName: true,
+                email: true,
+                phone: true,
+                status: true,
+              },
+            },
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            userId: adminUserId,
+            action: AuditAction.PROFILE_UPDATED,
+            entityType: "AlumniProfile",
+            entityId: alumniId,
+            details: JSON.stringify({
+              updatedByAdmin: true,
+              fields: Object.keys(payload),
+            }),
+            ipAddress: clientIp,
+          },
+        });
+
+        return nextProfile;
+      });
+
+      res.status(200).json({
+        status: "success",
+        message: "Alumnus profile updated successfully.",
+        data: {
+          alumniId: updated.alumniId,
+          fullName: updated.user.fullName,
+          phone: updated.user.phone,
+          userStatus: updated.user.status,
+          program: updated.program,
+          graduationYear: updated.graduationYear,
+          organization: updated.organization,
+          designation: updated.designation,
+          industry: updated.industry,
+          linkedinUrl: updated.linkedinUrl,
+        },
+      });
+    } catch (err: unknown) {
+      console.error("[ADMIN UPDATE ALUMNI ERROR]:", err);
+      res.status(500).json({ status: "error", message: "Failed to update alumnus profile." });
+    }
+  }
+
+  /**
+   * PATCH /api/alumni/:id/status
+   * Admin activates or deactivates (archives) an alumnus account
+   */
+  static async updateAlumniStatus(req: Request, res: Response): Promise<void> {
+    try {
+      const adminUserId = req.user?.userId;
+      const alumniId = AlumniController.parsePositiveId(req.params.id);
+      if (!adminUserId || !alumniId) {
+        res.status(400).json({ status: "fail", message: "Invalid request parameters." });
+        return;
+      }
+
+      const existing = await prisma.alumniProfile.findUnique({
+        where: { alumniId },
+        include: { user: { select: { userId: true, fullName: true, status: true } } },
+      });
+
+      if (!existing) {
+        res.status(404).json({ status: "fail", message: "Alumnus not found." });
+        return;
+      }
+
+      const { status: nextStatus, reason } = req.body as AdminAlumniStatusInput;
+      const clientIp = AlumniController.getClientIp(req);
+      const previousStatus = existing.user.status;
+
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { userId: existing.userId },
+          data: { status: nextStatus },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            userId: adminUserId,
+            action: AuditAction.ROLE_CHANGED,
+            entityType: "User",
+            entityId: existing.userId,
+            details: JSON.stringify({
+              alumniId,
+              alumniName: existing.user.fullName,
+              previousStatus,
+              newStatus: nextStatus,
+              reason: reason || null,
+            }),
+            ipAddress: clientIp,
+          },
+        });
+
+        if (nextStatus === "ACTIVE" && previousStatus !== "ACTIVE") {
+          await NotificationService.createNotification(
+            {
+              userId: existing.userId,
+              title: "Account Reactivated",
+              message: "Your IMCC AlmaLink account has been reactivated by administration.",
+              type: "SUCCESS",
+              link: "/alumni/home",
+            },
+            tx
+          );
+        }
+      });
+
+      res.status(200).json({
+        status: "success",
+        message:
+          nextStatus === "ARCHIVED"
+            ? "Alumnus account deactivated successfully."
+            : "Alumnus account reactivated successfully.",
+        data: { alumniId, userStatus: nextStatus },
+      });
+    } catch (err: unknown) {
+      console.error("[ADMIN ALUMNI STATUS ERROR]:", err);
+      res.status(500).json({ status: "error", message: "Failed to update account status." });
     }
   }
 }
