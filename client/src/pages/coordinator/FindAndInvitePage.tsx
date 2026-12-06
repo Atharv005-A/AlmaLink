@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 
 import { useActivity } from "@/api/activities.api";
-import { useMatchmaking, useDispatchInvitations, IMCC_DEMO_ALUMNI } from "@/api/invitations.api";
+import { useMatchmaking, useDispatchInvitations } from "@/api/invitations.api";
 import { ActivityMatchScore } from "@almalink/shared";
 import { cn } from "@/lib/utils";
 
@@ -80,10 +80,7 @@ export const FindAndInvitePage: React.FC = () => {
       const query = searchQuery.trim().toLowerCase();
       if (!query) return matchScorePass;
 
-      const fullAlumnus = IMCC_DEMO_ALUMNI.find((a) => a.alumniId === alumnus.alumniId);
-      const skillsSource =
-        alumnus.skills && alumnus.skills.length > 0 ? alumnus.skills : fullAlumnus?.skills || [];
-      const skillsStr = skillsSource.join(" ").toLowerCase();
+      const skillsStr = (alumnus.skills || []).join(" ").toLowerCase();
 
       const nameMatch = alumnus.fullName.toLowerCase().includes(query);
       const orgMatch = (alumnus.organization || "").toLowerCase().includes(query);
@@ -294,7 +291,6 @@ export const FindAndInvitePage: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredMatches.map((alumnus: ActivityMatchScore) => {
                   const isSelected = selectedAlumniIds.includes(alumnus.alumniId);
-                  const fullDetails = IMCC_DEMO_ALUMNI.find((a) => a.alumniId === alumnus.alumniId);
 
                   // Match pill styling based on score
                   const getMatchPill = (pct: number) => {
@@ -349,8 +345,7 @@ export const FindAndInvitePage: React.FC = () => {
                               {alumnus.fullName}
                             </h3>
                             <p className="text-xs text-slate-500 font-medium mt-0.5">
-                              {alumnus.program || fullDetails?.program || "MCA"} Class of{" "}
-                              {alumnus.graduationYear} ·{" "}
+                              {alumnus.program || "MCA"} Class of {alumnus.graduationYear} ·{" "}
                               <span className="text-slate-800 font-semibold">
                                 {alumnus.organization}
                               </span>
@@ -376,9 +371,9 @@ export const FindAndInvitePage: React.FC = () => {
                             Matched Skills ({alumnus.matchedTags.length}/{alumnus.totalRequiredTags}
                             )
                           </span>
-                          {(alumnus.availability || fullDetails?.availability) && (
+                          {alumnus.availability && (
                             <span className="text-slate-500 text-[11px] truncate max-w-[200px]">
-                              🕒 {alumnus.availability || fullDetails?.availability}
+                              🕒 {alumnus.availability}
                             </span>
                           )}
                         </div>
@@ -395,7 +390,7 @@ export const FindAndInvitePage: React.FC = () => {
                           ))}
 
                           {/* Remaining skills in subtle slate */}
-                          {(alumnus.skills || fullDetails?.skills || [])
+                          {(alumnus.skills || [])
                             .filter((s) => !alumnus.matchedTags.includes(s))
                             .slice(0, 3)
                             .map((tag) => (
