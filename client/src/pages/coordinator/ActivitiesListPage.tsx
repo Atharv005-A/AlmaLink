@@ -33,18 +33,12 @@ import {
   ExternalLink,
   Award,
   Sparkles,
-  RefreshCw,
   Mail,
   CheckCircle2,
 } from "lucide-react";
 
-import {
-  useActivities,
-  useUpdateActivityStatus,
-  useDeleteActivity,
-  INITIAL_IMCC_ACTIVITIES,
-} from "@/api/activities.api";
-import { useCells } from "@/api/staff-cells.api";
+import { useActivities, useUpdateActivityStatus, useDeleteActivity } from "@/api/activities.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { ActivityStatusBadge } from "@/components/modules/activities/ActivityStatusBadge";
 import { ActivityCard } from "@/components/modules/activities/ActivityCard";
 import { cn } from "@/lib/utils";
@@ -85,21 +79,9 @@ function formatFullDateTime(isoString: string): string {
 export const ActivitiesListPage: React.FC = () => {
   const navigate = useNavigate();
 
-  // Retrieve user session dynamically to stay in correct workspace & cell scope
-  let user: {
-    role?: string;
-    cellId?: number | null;
-    cellName?: string | null;
-    fullName?: string;
-  } | null = null;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {}
-  const { data: cellsList = [] } = useCells();
-  const activeCellId = user?.cellId || undefined;
-  const currentCell = cellsList.find((c) => c.cellId === user?.cellId);
-  const cellLabel = currentCell?.name || user?.cellName || "Assigned Cell";
+  const user = getStoredUser();
+  const activeCellId = user?.cellId ?? undefined;
+  const cellLabel = user?.cellName || "Assigned Cell";
 
   // Track which status tab is active (undefined = "All")
   const [activeStatus, setActiveStatus] = useState<ActivityStatus | undefined>(undefined);
@@ -152,14 +134,6 @@ export const ActivitiesListPage: React.FC = () => {
     return null;
   };
 
-  // Reset to initial IMCC demo activities helper
-  const handleResetDemoData = () => {
-    if (window.confirm("Restore original MES IMCC Pune demo events?")) {
-      localStorage.setItem("almalink_activities_store", JSON.stringify(INITIAL_IMCC_ACTIVITIES));
-      window.location.reload();
-    }
-  };
-
   return (
     <div className="min-h-screen bg-[#F6F7FA] flex flex-col lg:flex-row">
       {/* 1. Left Persistent Sidebar (Figma Shell Frame 3314:45305 & 3314:45796) */}
@@ -199,15 +173,6 @@ export const ActivitiesListPage: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                {/* Quick Demo Reset Button */}
-                <button
-                  onClick={handleResetDemoData}
-                  title="Reset to default IMCC demo events"
-                  className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                </button>
-
                 <button
                   onClick={() => navigate("/coordinator/activities/create")}
                   className={cn(

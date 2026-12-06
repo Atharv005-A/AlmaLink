@@ -33,7 +33,7 @@ import { AdminHeader } from "@/components/layout/AdminHeader";
 
 import { createActivitySchema, CreateActivityInput } from "@almalink/shared";
 import { useCreateActivity, useActivityCategories } from "@/api/activities.api";
-import { useCells } from "@/api/staff-cells.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { cn } from "@/lib/utils";
 
 // ─── Expertise Tag Input (chip-style) ─────────────────────────────────────────
@@ -142,22 +142,16 @@ const inputClass = cn(
 export const CreateActivityPage: React.FC = () => {
   const navigate = useNavigate();
 
-  // ── Fetch real activity categories & cells ──
+  // ── Fetch real activity categories ──
   const { data: categories = [], isLoading: loadingCategories } = useActivityCategories();
-  const { data: cellsList = [] } = useCells();
 
   // ── Mutation hook for creating the activity ──
   const { mutate: createActivity, isPending: isCreating } = useCreateActivity();
 
-  // ── Role & Path Context ──
-  let user: { role?: string; cellId?: number | null; cellName?: string | null } | null = null;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {}
-  const resolvedCellId = user?.cellId || cellsList[0]?.cellId || 1;
-  const resolvedCellName =
-    cellsList.find((c) => c.cellId === resolvedCellId)?.name || user?.cellName || "Assigned Cell";
+  // ── Session & Cell Context ──
+  const user = getStoredUser();
+  const resolvedCellId = user?.cellId ?? 0;
+  const resolvedCellName = user?.cellName || "Assigned Cell";
 
   // ── React Hook Form setup with Zod validation ──
   // zodResolver connects Zod schema to React Hook Form automatically

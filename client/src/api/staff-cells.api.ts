@@ -83,11 +83,12 @@ export const staffCellsApi = {
 // TanStack Query Hooks
 // ==========================================
 
-export const useCells = () => {
+export const useCells = (enabled = true) => {
   return useQuery({
     queryKey: ["cells"],
     queryFn: staffCellsApi.getCells,
     staleTime: 60_000,
+    enabled,
   });
 };
 
