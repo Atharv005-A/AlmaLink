@@ -1,9 +1,32 @@
 import { Request, Response } from "express";
 import { prisma } from "../config/prisma.js";
 import { NotificationService } from "../services/notification.service.js";
-import { AuditAction, Role } from "@almalink/shared";
+import {
+  buildAlumniDirectoryWhere,
+  matchesSkillQuery,
+  parsePositiveIntQuery,
+} from "../utils/alumni-query.js";
+import {
+  AdminAdjustPointsInput,
+  AdminAlumniStatusInput,
+  AdminAlumniUpdateInput,
+  AuditAction,
+  Role,
+} from "@almalink/shared";
 
 export class AlumniController {
+  private static getClientIp(req: Request): string {
+    return (
+      ((req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || "127.0.0.1")
+        .split(",")[0]
+        ?.trim()
+        .slice(0, 45) || "127.0.0.1"
+    );
+  }
+
+  private static parsePositiveId(raw: string): number | null {
+    return parsePositiveIntQuery(raw) ?? null;
+  }
   /**
    * GET /api/alumni/profile
    * Returns current logged-in alumnus full profile
@@ -401,62 +424,43 @@ export class AlumniController {
     try {
       const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
       const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 20));
-      const search = (req.query.search as string) || "";
-      const program = req.query.program as string | undefined;
-      const status = req.query.status as string | undefined;
-      const graduationYear = req.query.graduationYear
-        ? parseInt(req.query.graduationYear as string, 10)
-        : undefined;
+      const skill = typeof req.query.skill === "string" ? req.query.skill.trim() : "";
+      const where = buildAlumniDirectoryWhere(req.query);
 
-      const where: any = {};
+      const include = {
+        user: {
+          select: {
+            userId: true,
+            fullName: true,
+            email: true,
+            phone: true,
+            avatarUrl: true,
+            status: true,
+          },
+        },
+        participations: {
+          where: { OR: [{ attended: true }, { pointsAwarded: { gt: 0 } }] },
+          select: { pointsAwarded: true },
+        },
+      };
 
-      if (status && status !== "ALL") {
-        where.verificationStatus = status;
-      }
-
-      if (program && program !== "ALL") {
-        where.program = program;
-      }
-
-      if (graduationYear) {
-        where.graduationYear = graduationYear;
-      }
-
-      if (search.trim()) {
-        const query = search.trim();
-        where.OR = [
-          { enrollmentNo: { contains: query, mode: "insensitive" } },
-          { organization: { contains: query, mode: "insensitive" } },
-          { designation: { contains: query, mode: "insensitive" } },
-          { user: { fullName: { contains: query, mode: "insensitive" } } },
-          { user: { email: { contains: query, mode: "insensitive" } } },
-        ];
-      }
-
-      const [profiles, total] = await Promise.all([
+      const [rawProfiles, rawTotal] = await Promise.all([
         prisma.alumniProfile.findMany({
           where,
-          include: {
-            user: {
-              select: {
-                userId: true,
-                fullName: true,
-                email: true,
-                phone: true,
-                avatarUrl: true,
-              },
-            },
-            participations: {
-              where: { attended: true },
-              select: { pointsAwarded: true },
-            },
-          },
+          include,
           orderBy: { graduationYear: "desc" },
-          skip: (page - 1) * limit,
-          take: limit,
+          ...(skill ? {} : { skip: (page - 1) * limit, take: limit }),
         }),
-        prisma.alumniProfile.count({ where }),
+        skill ? Promise.resolve(0) : prisma.alumniProfile.count({ where }),
       ]);
+
+      const filteredProfiles = skill
+        ? rawProfiles.filter((p) => matchesSkillQuery(p.skills, p.expertise, skill))
+        : rawProfiles;
+      const total = skill ? filteredProfiles.length : rawTotal;
+      const profiles = skill
+        ? filteredProfiles.slice((page - 1) * limit, page * limit)
+        : filteredProfiles;
 
       const data = profiles.map((p) => {
         const totalPoints = p.participations.reduce((acc, curr) => acc + curr.pointsAwarded, 0);
@@ -467,6 +471,7 @@ export class AlumniController {
           email: p.user.email,
           phone: p.user.phone,
           avatarUrl: p.user.avatarUrl,
+          userStatus: p.user.status,
           enrollmentNo: p.enrollmentNo,
           program: p.program,
           graduationYear: p.graduationYear,
@@ -503,8 +508,8 @@ export class AlumniController {
    */
   static async getAlumniById(req: Request, res: Response): Promise<void> {
     try {
-      const alumniId = parseInt(req.params.id, 10);
-      if (isNaN(alumniId)) {
+      const alumniId = AlumniController.parsePositiveId(req.params.id);
+      if (!alumniId) {
         res.status(400).json({ status: "fail", message: "Invalid alumni ID." });
         return;
       }
@@ -519,6 +524,7 @@ export class AlumniController {
               email: true,
               phone: true,
               avatarUrl: true,
+              status: true,
             },
           },
           participations: {
@@ -557,6 +563,7 @@ export class AlumniController {
           email: profile.user.email,
           phone: profile.user.phone,
           avatarUrl: profile.user.avatarUrl,
+          userStatus: profile.user.status,
           enrollmentNo: profile.enrollmentNo,
           program: profile.program,
           graduationYear: profile.graduationYear,
@@ -591,6 +598,299 @@ export class AlumniController {
     } catch (err: unknown) {
       console.error("[ALUMNI GET BY ID ERROR]:", err);
       res.status(500).json({ status: "error", message: "Failed to fetch alumnus details." });
+    }
+  }
+
+  /**
+   * PATCH /api/alumni/:id
+   * Admin edits an alumnus profile & contact metadata
+   */
+  static async updateAlumniByAdmin(req: Request, res: Response): Promise<void> {
+    try {
+      const adminUserId = req.user?.userId;
+      const alumniId = AlumniController.parsePositiveId(req.params.id);
+      if (!adminUserId || !alumniId) {
+        res.status(400).json({ status: "fail", message: "Invalid request parameters." });
+        return;
+      }
+
+      const existing = await prisma.alumniProfile.findUnique({
+        where: { alumniId },
+        include: { user: { select: { userId: true, fullName: true, phone: true } } },
+      });
+
+      if (!existing) {
+        res.status(404).json({ status: "fail", message: "Alumnus not found." });
+        return;
+      }
+
+      const payload = req.body as AdminAlumniUpdateInput;
+      const clientIp = AlumniController.getClientIp(req);
+
+      const updated = await prisma.$transaction(async (tx) => {
+        if (payload.fullName !== undefined || payload.phone !== undefined) {
+          await tx.user.update({
+            where: { userId: existing.userId },
+            data: {
+              ...(payload.fullName !== undefined ? { fullName: payload.fullName.trim() } : {}),
+              ...(payload.phone !== undefined ? { phone: payload.phone.trim() } : {}),
+            },
+          });
+        }
+
+        const nextProfile = await tx.alumniProfile.update({
+          where: { alumniId },
+          data: {
+            ...(payload.program !== undefined ? { program: payload.program.trim() } : {}),
+            ...(payload.graduationYear !== undefined
+              ? { graduationYear: payload.graduationYear }
+              : {}),
+            ...(payload.organization !== undefined
+              ? { organization: payload.organization.trim() || null }
+              : {}),
+            ...(payload.designation !== undefined
+              ? { designation: payload.designation.trim() || null }
+              : {}),
+            ...(payload.industry !== undefined
+              ? { industry: payload.industry.trim() || null }
+              : {}),
+            ...(payload.linkedinUrl !== undefined
+              ? { linkedinUrl: payload.linkedinUrl.trim() || null }
+              : {}),
+            ...(payload.experienceYears !== undefined
+              ? { experienceYears: payload.experienceYears }
+              : {}),
+            ...(payload.skills !== undefined ? { skills: payload.skills } : {}),
+            ...(payload.expertise !== undefined ? { expertise: payload.expertise } : {}),
+            ...(payload.preferredActivities !== undefined
+              ? { preferredActivities: payload.preferredActivities }
+              : {}),
+            ...(payload.preferredFormat !== undefined
+              ? { preferredFormat: payload.preferredFormat }
+              : {}),
+            ...(payload.availability !== undefined
+              ? { availability: payload.availability.trim() || null }
+              : {}),
+            ...(payload.areaOfInterest !== undefined
+              ? { areaOfInterest: payload.areaOfInterest.trim() || null }
+              : {}),
+            ...(payload.willingToParticipate !== undefined
+              ? { willingToParticipate: payload.willingToParticipate }
+              : {}),
+          },
+          include: {
+            user: {
+              select: {
+                userId: true,
+                fullName: true,
+                email: true,
+                phone: true,
+                status: true,
+              },
+            },
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            userId: adminUserId,
+            action: AuditAction.PROFILE_UPDATED,
+            entityType: "AlumniProfile",
+            entityId: alumniId,
+            details: JSON.stringify({
+              updatedByAdmin: true,
+              fields: Object.keys(payload),
+            }),
+            ipAddress: clientIp,
+          },
+        });
+
+        return nextProfile;
+      });
+
+      res.status(200).json({
+        status: "success",
+        message: "Alumnus profile updated successfully.",
+        data: {
+          alumniId: updated.alumniId,
+          fullName: updated.user.fullName,
+          phone: updated.user.phone,
+          userStatus: updated.user.status,
+          program: updated.program,
+          graduationYear: updated.graduationYear,
+          organization: updated.organization,
+          designation: updated.designation,
+          industry: updated.industry,
+          linkedinUrl: updated.linkedinUrl,
+        },
+      });
+    } catch (err: unknown) {
+      console.error("[ADMIN UPDATE ALUMNI ERROR]:", err);
+      res.status(500).json({ status: "error", message: "Failed to update alumnus profile." });
+    }
+  }
+
+  /**
+   * PATCH /api/alumni/:id/status
+   * Admin activates or deactivates (archives) an alumnus account
+   */
+  static async updateAlumniStatus(req: Request, res: Response): Promise<void> {
+    try {
+      const adminUserId = req.user?.userId;
+      const alumniId = AlumniController.parsePositiveId(req.params.id);
+      if (!adminUserId || !alumniId) {
+        res.status(400).json({ status: "fail", message: "Invalid request parameters." });
+        return;
+      }
+
+      const existing = await prisma.alumniProfile.findUnique({
+        where: { alumniId },
+        include: { user: { select: { userId: true, fullName: true, status: true } } },
+      });
+
+      if (!existing) {
+        res.status(404).json({ status: "fail", message: "Alumnus not found." });
+        return;
+      }
+
+      const { status: nextStatus, reason } = req.body as AdminAlumniStatusInput;
+      const clientIp = AlumniController.getClientIp(req);
+      const previousStatus = existing.user.status;
+
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { userId: existing.userId },
+          data: { status: nextStatus },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            userId: adminUserId,
+            action: AuditAction.ROLE_CHANGED,
+            entityType: "User",
+            entityId: existing.userId,
+            details: JSON.stringify({
+              alumniId,
+              alumniName: existing.user.fullName,
+              previousStatus,
+              newStatus: nextStatus,
+              reason: reason || null,
+            }),
+            ipAddress: clientIp,
+          },
+        });
+
+        if (nextStatus === "ACTIVE" && previousStatus !== "ACTIVE") {
+          await NotificationService.createNotification(
+            {
+              userId: existing.userId,
+              title: "Account Reactivated",
+              message: "Your IMCC AlmaLink account has been reactivated by administration.",
+              type: "SUCCESS",
+              link: "/alumni/home",
+            },
+            tx
+          );
+        }
+      });
+
+      res.status(200).json({
+        status: "success",
+        message:
+          nextStatus === "ARCHIVED"
+            ? "Alumnus account deactivated successfully."
+            : "Alumnus account reactivated successfully.",
+        data: { alumniId, userStatus: nextStatus },
+      });
+    } catch (err: unknown) {
+      console.error("[ADMIN ALUMNI STATUS ERROR]:", err);
+      res.status(500).json({ status: "error", message: "Failed to update account status." });
+    }
+  }
+
+  /**
+   * PATCH /api/alumni/:id/points
+   * Admin adjusts points for an existing participation record with a mandatory audit reason
+   */
+  static async adjustAlumniPoints(req: Request, res: Response): Promise<void> {
+    try {
+      const adminUserId = req.user?.userId;
+      const alumniId = AlumniController.parsePositiveId(req.params.id);
+      if (!adminUserId || !alumniId) {
+        res.status(400).json({ status: "fail", message: "Invalid request parameters." });
+        return;
+      }
+
+      const { participationId, newPoints, reason } = req.body as AdminAdjustPointsInput;
+      const participation = await prisma.participation.findFirst({
+        where: { participationId, alumniId },
+        include: {
+          activity: { select: { title: true } },
+          alumni: { include: { user: { select: { userId: true, fullName: true } } } },
+        },
+      });
+
+      if (!participation) {
+        res.status(404).json({
+          status: "fail",
+          message: "Participation record not found for this alumnus.",
+        });
+        return;
+      }
+
+      const previousPoints = participation.pointsAwarded;
+      const delta = newPoints - previousPoints;
+      const clientIp = AlumniController.getClientIp(req);
+
+      await prisma.$transaction(async (tx) => {
+        await tx.participation.update({
+          where: { participationId },
+          data: {
+            pointsAwarded: newPoints,
+            verifiedById: adminUserId,
+            verifiedAt: new Date(),
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            userId: adminUserId,
+            action: AuditAction.POINTS_ADJUSTED,
+            entityType: "Participation",
+            entityId: participationId,
+            details: JSON.stringify({
+              alumniId,
+              alumniName: participation.alumni.user.fullName,
+              activityTitle: participation.activity.title,
+              previousPoints,
+              newPoints,
+              delta,
+              reason,
+            }),
+            ipAddress: clientIp,
+          },
+        });
+
+        await NotificationService.createNotification(
+          {
+            userId: participation.alumni.user.userId,
+            title: "Contribution Points Adjusted",
+            message: `Points for "${participation.activity.title}" were updated from ${previousPoints} to ${newPoints} pts. Reason: ${reason}`,
+            type: "INFO",
+            link: "/alumni/home",
+          },
+          tx
+        );
+      });
+
+      res.status(200).json({
+        status: "success",
+        message: "Contribution points adjusted and logged cleanly.",
+        data: { participationId, previousPoints, newPoints, delta },
+      });
+    } catch (err: unknown) {
+      console.error("[ADMIN ADJUST POINTS ERROR]:", err);
+      res.status(500).json({ status: "error", message: "Failed to adjust contribution points." });
     }
   }
 }
