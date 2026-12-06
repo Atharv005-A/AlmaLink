@@ -1,9 +1,17 @@
 import { Request, Response } from "express";
 import { prisma } from "../config/prisma.js";
 import { NotificationService } from "../services/notification.service.js";
+import {
+  buildAlumniDirectoryWhere,
+  matchesSkillQuery,
+  parsePositiveIntQuery,
+} from "../utils/alumni-query.js";
 import { AuditAction, Role } from "@almalink/shared";
 
 export class AlumniController {
+  private static parsePositiveId(raw: string): number | null {
+    return parsePositiveIntQuery(raw) ?? null;
+  }
   /**
    * GET /api/alumni/profile
    * Returns current logged-in alumnus full profile
@@ -401,62 +409,43 @@ export class AlumniController {
     try {
       const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
       const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 20));
-      const search = (req.query.search as string) || "";
-      const program = req.query.program as string | undefined;
-      const status = req.query.status as string | undefined;
-      const graduationYear = req.query.graduationYear
-        ? parseInt(req.query.graduationYear as string, 10)
-        : undefined;
+      const skill = typeof req.query.skill === "string" ? req.query.skill.trim() : "";
+      const where = buildAlumniDirectoryWhere(req.query);
 
-      const where: any = {};
+      const include = {
+        user: {
+          select: {
+            userId: true,
+            fullName: true,
+            email: true,
+            phone: true,
+            avatarUrl: true,
+            status: true,
+          },
+        },
+        participations: {
+          where: { OR: [{ attended: true }, { pointsAwarded: { gt: 0 } }] },
+          select: { pointsAwarded: true },
+        },
+      };
 
-      if (status && status !== "ALL") {
-        where.verificationStatus = status;
-      }
-
-      if (program && program !== "ALL") {
-        where.program = program;
-      }
-
-      if (graduationYear) {
-        where.graduationYear = graduationYear;
-      }
-
-      if (search.trim()) {
-        const query = search.trim();
-        where.OR = [
-          { enrollmentNo: { contains: query, mode: "insensitive" } },
-          { organization: { contains: query, mode: "insensitive" } },
-          { designation: { contains: query, mode: "insensitive" } },
-          { user: { fullName: { contains: query, mode: "insensitive" } } },
-          { user: { email: { contains: query, mode: "insensitive" } } },
-        ];
-      }
-
-      const [profiles, total] = await Promise.all([
+      const [rawProfiles, rawTotal] = await Promise.all([
         prisma.alumniProfile.findMany({
           where,
-          include: {
-            user: {
-              select: {
-                userId: true,
-                fullName: true,
-                email: true,
-                phone: true,
-                avatarUrl: true,
-              },
-            },
-            participations: {
-              where: { attended: true },
-              select: { pointsAwarded: true },
-            },
-          },
+          include,
           orderBy: { graduationYear: "desc" },
-          skip: (page - 1) * limit,
-          take: limit,
+          ...(skill ? {} : { skip: (page - 1) * limit, take: limit }),
         }),
-        prisma.alumniProfile.count({ where }),
+        skill ? Promise.resolve(0) : prisma.alumniProfile.count({ where }),
       ]);
+
+      const filteredProfiles = skill
+        ? rawProfiles.filter((p) => matchesSkillQuery(p.skills, p.expertise, skill))
+        : rawProfiles;
+      const total = skill ? filteredProfiles.length : rawTotal;
+      const profiles = skill
+        ? filteredProfiles.slice((page - 1) * limit, page * limit)
+        : filteredProfiles;
 
       const data = profiles.map((p) => {
         const totalPoints = p.participations.reduce((acc, curr) => acc + curr.pointsAwarded, 0);
@@ -467,6 +456,7 @@ export class AlumniController {
           email: p.user.email,
           phone: p.user.phone,
           avatarUrl: p.user.avatarUrl,
+          userStatus: p.user.status,
           enrollmentNo: p.enrollmentNo,
           program: p.program,
           graduationYear: p.graduationYear,
@@ -503,8 +493,8 @@ export class AlumniController {
    */
   static async getAlumniById(req: Request, res: Response): Promise<void> {
     try {
-      const alumniId = parseInt(req.params.id, 10);
-      if (isNaN(alumniId)) {
+      const alumniId = AlumniController.parsePositiveId(req.params.id);
+      if (!alumniId) {
         res.status(400).json({ status: "fail", message: "Invalid alumni ID." });
         return;
       }
@@ -519,6 +509,7 @@ export class AlumniController {
               email: true,
               phone: true,
               avatarUrl: true,
+              status: true,
             },
           },
           participations: {
@@ -557,6 +548,7 @@ export class AlumniController {
           email: profile.user.email,
           phone: profile.user.phone,
           avatarUrl: profile.user.avatarUrl,
+          userStatus: profile.user.status,
           enrollmentNo: profile.enrollmentNo,
           program: profile.program,
           graduationYear: profile.graduationYear,

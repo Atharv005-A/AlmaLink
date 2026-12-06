@@ -16,6 +16,7 @@ export interface AlumniListItem {
   skills: string[];
   expertise: string[];
   verificationStatus: string;
+  userStatus?: string;
   totalPoints: number;
   participationsCount: number;
 }
@@ -59,6 +60,9 @@ export const alumniDirectoryApi = {
     program?: string;
     status?: string;
     graduationYear?: number;
+    industry?: string;
+    skill?: string;
+    format?: string;
   }): Promise<AlumniListResponse> => {
     const res = await apiClient.get<AlumniListResponse>("/alumni", { params });
     return res.data;

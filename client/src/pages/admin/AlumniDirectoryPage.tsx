@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { alumniDirectoryApi } from "@/api/alumni-directory.api";
+import { reportsApi } from "@/api/reports.api";
 import {
   Users,
   Search,
@@ -13,22 +14,64 @@ import {
   Building,
   CheckCircle2,
   Clock,
-  ExternalLink,
+  Download,
+  FileSpreadsheet,
+  RotateCcw,
 } from "lucide-react";
 
 export const AlumniDirectoryPage: React.FC = () => {
   const [search, setSearch] = useState("");
   const [program, setProgram] = useState("ALL");
   const [status, setStatus] = useState("ALL");
+  const [graduationYear, setGraduationYear] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [skill, setSkill] = useState("");
+  const [formatFilter, setFormatFilter] = useState("ALL");
   const [page, setPage] = useState(1);
+  const [exportingFormat, setExportingFormat] = useState<"csv" | "excel" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const parsedYear =
+    graduationYear.trim() && !Number.isNaN(Number(graduationYear))
+      ? Number(graduationYear)
+      : undefined;
+
+  const filterParams = {
+    search: search || undefined,
+    program: program !== "ALL" ? program : undefined,
+    status: status !== "ALL" ? status : undefined,
+    graduationYear: parsedYear,
+    industry: industry.trim() || undefined,
+    skill: skill.trim() || undefined,
+    format: formatFilter !== "ALL" ? formatFilter : undefined,
+  };
+
+  const handleExport = async (format: "csv" | "excel") => {
+    setExportingFormat(format);
+    setExportError(null);
+    try {
+      await reportsApi.downloadExport(
+        format,
+        {
+          type: "alumni",
+          ...filterParams,
+        },
+        format === "excel" ? "alumni_directory_report.xls" : "alumni_engagement_report.csv"
+      );
+    } catch {
+      setExportError(
+        "Failed to download directory export. Please verify your session and try again."
+      );
+    } finally {
+      setExportingFormat(null);
+    }
+  };
 
   const { data, isLoading } = useQuery({
-    queryKey: ["alumni-directory", { search, program, status, page }],
+    queryKey: ["alumni-directory", { ...filterParams, page }],
     queryFn: () =>
       alumniDirectoryApi.getAlumniList({
-        search: search || undefined,
-        program: program !== "ALL" ? program : undefined,
-        status: status !== "ALL" ? status : undefined,
+        ...filterParams,
         page,
         limit: 15,
       }),
@@ -62,66 +105,157 @@ export const AlumniDirectoryPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2">
-              <a
-                href="/api/reports/export/csv?type=alumni"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs shadow-xs hover:bg-slate-50 transition-all"
+              <button
+                type="button"
+                disabled={exportingFormat !== null}
+                onClick={() => handleExport("csv")}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs shadow-xs hover:bg-slate-50 transition-all disabled:opacity-50"
               >
-                <ExternalLink className="h-4 w-4 text-slate-500" />
-                <span>Export CSV</span>
-              </a>
+                <Download className="h-4 w-4 text-slate-500" />
+                <span>{exportingFormat === "csv" ? "Exporting..." : "Export CSV"}</span>
+              </button>
+              <button
+                type="button"
+                disabled={exportingFormat !== null}
+                onClick={() => handleExport("excel")}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-iris text-white font-semibold text-xs shadow-xs hover:bg-brand-iris/90 transition-all disabled:opacity-50"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                <span>{exportingFormat === "excel" ? "Exporting..." : "Export Excel"}</span>
+              </button>
             </div>
           </div>
 
+          {exportError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+              {exportError}
+            </div>
+          )}
+
           {/* Search & Filter Toolbar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between">
-            <div className="relative w-full md:w-96">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search name, enrollment no, org, role..."
-                className="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-brand-iris/20 focus:border-brand-iris transition-all"
-              />
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+            <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Search name, enrollment no, org, role..."
+                  className="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-brand-iris/20 focus:border-brand-iris transition-all"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <Filter className="h-3.5 w-3.5" />
+                  <span>Filters:</span>
+                </div>
+                <select
+                  value={program}
+                  onChange={(e) => {
+                    setProgram(e.target.value);
+                    setPage(1);
+                  }}
+                  className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-brand-iris/20"
+                >
+                  <option value="ALL">All Programs</option>
+                  <option value="MCA">MCA</option>
+                  <option value="MBA">MBA</option>
+                  <option value="MMS">MMS</option>
+                </select>
+
+                <select
+                  value={status}
+                  onChange={(e) => {
+                    setStatus(e.target.value);
+                    setPage(1);
+                  }}
+                  className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-brand-iris/20"
+                >
+                  <option value="ALL">All Status</option>
+                  <option value="VERIFIED">Verified</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="REJECTED">Rejected</option>
+                </select>
+
+                <select
+                  value={formatFilter}
+                  onChange={(e) => {
+                    setFormatFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-brand-iris/20"
+                >
+                  <option value="ALL">Any Format</option>
+                  <option value="Online">Online</option>
+                  <option value="In-Person">In-Person</option>
+                  <option value="Hybrid">Hybrid</option>
+                </select>
+              </div>
             </div>
 
-            <div className="flex items-center gap-3 w-full md:w-auto">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                <Filter className="h-3.5 w-3.5" />
-                <span>Program:</span>
-              </div>
-              <select
-                value={program}
+            <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
+              <input
+                type="number"
+                min={1980}
+                max={new Date().getFullYear()}
+                value={graduationYear}
                 onChange={(e) => {
-                  setProgram(e.target.value);
+                  setGraduationYear(e.target.value);
                   setPage(1);
                 }}
-                className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-brand-iris/20"
-              >
-                <option value="ALL">All Programs</option>
-                <option value="MCA">MCA</option>
-                <option value="MBA">MBA</option>
-                <option value="MMS">MMS</option>
-              </select>
-
-              <select
-                value={status}
+                placeholder="Batch Year (e.g. 2022)"
+                className="w-40 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-brand-iris"
+              />
+              <input
+                type="text"
+                value={industry}
                 onChange={(e) => {
-                  setStatus(e.target.value);
+                  setIndustry(e.target.value);
                   setPage(1);
                 }}
-                className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-brand-iris/20"
-              >
-                <option value="ALL">All Status</option>
-                <option value="VERIFIED">Verified</option>
-                <option value="PENDING">Pending</option>
-                <option value="REJECTED">Rejected</option>
-              </select>
+                placeholder="Industry (e.g. IT, Banking)"
+                className="w-44 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-brand-iris"
+              />
+              <input
+                type="text"
+                value={skill}
+                onChange={(e) => {
+                  setSkill(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Skill / Expertise (e.g. React, AWS)"
+                className="w-52 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-brand-iris"
+              />
+              {(search ||
+                program !== "ALL" ||
+                status !== "ALL" ||
+                formatFilter !== "ALL" ||
+                graduationYear ||
+                industry ||
+                skill) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setProgram("ALL");
+                    setStatus("ALL");
+                    setFormatFilter("ALL");
+                    setGraduationYear("");
+                    setIndustry("");
+                    setSkill("");
+                    setPage(1);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 transition-colors"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset</span>
+                </button>
+              )}
             </div>
           </div>
 
