@@ -175,25 +175,21 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </Link>
 
-            {/* Card 3: Upcoming Activities */}
-            <Link
-              to="/admin/activities"
-              className="group bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between hover:border-[#5D5FEF]/40 transition-colors"
-            >
+            {/* Card 3: Campus Activities Summary (Read-only overview) */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
                   <span>Upcoming activities</span>
                   <Calendar className="h-4 w-4 text-[#5D5FEF]" />
                 </div>
-                <p className="text-3xl font-bold text-slate-900 mt-2 font-mono group-hover:text-[#5D5FEF] transition-colors">
+                <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
                   {activities.length}
                 </p>
               </div>
               <div className="flex items-center justify-between mt-3 text-xs">
-                <span className="font-medium text-slate-500">Across all 5 cells</span>
-                <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:translate-x-1 transition-transform" />
+                <span className="font-medium text-slate-500">Managed by cell coordinators</span>
               </div>
-            </Link>
+            </div>
 
             {/* Card 4: Engaged Alumni */}
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between">
@@ -394,10 +390,10 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">Coming up on campus</h3>
               <Link
-                to="/admin/activities"
+                to="/admin/reports"
                 className="text-xs font-semibold text-[#5D5FEF] hover:underline flex items-center gap-1"
               >
-                <span>View all activities</span>
+                <span>View engagement reports</span>
                 <ChevronRight className="h-3.5 w-3.5" />
               </Link>
             </div>

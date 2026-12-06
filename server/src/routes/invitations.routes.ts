@@ -17,28 +17,28 @@ const router = Router();
 
 router.use(requireAuth);
 
-// 1. Get smart matchmaking recommendations for an activity
+// 1. Get smart matchmaking recommendations for an activity (Cell Coordinator ONLY)
 // GET /api/invitations/match/:activityId
 router.get(
   "/match/:activityId",
-  requireRole(Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  requireRole(Role.CELL_COORDINATOR),
   InvitationsController.getRecommendations
 );
 
-// 2. Bulk dispatch invitations via Email & WhatsApp
+// 2. Bulk dispatch invitations via Email & WhatsApp (Cell Coordinator ONLY)
 // POST /api/invitations/dispatch
 router.post(
   "/dispatch",
-  requireRole(Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  requireRole(Role.CELL_COORDINATOR),
   validateBody(bulkDispatchInvitationsSchema),
   InvitationsController.dispatch
 );
 
-// 3. Get invitation tracking roster for an activity
+// 3. Get invitation tracking roster for an activity (Cell Coordinator ONLY)
 // GET /api/invitations/activity/:activityId
 router.get(
   "/activity/:activityId",
-  requireRole(Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  requireRole(Role.CELL_COORDINATOR),
   InvitationsController.getByActivity
 );
 

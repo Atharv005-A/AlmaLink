@@ -9,10 +9,11 @@
  *  3. validateBody   — Zod schema validation on POST/PATCH request bodies
  *
  * RBAC Summary:
- *  - GET  (read)    → Cell Coordinator, College Admin, Super Admin can all read
- *  - POST (create)  → Cell Coordinator ONLY
- *  - PATCH (status) → Cell Coordinator ONLY
- *  - DELETE         → Cell Coordinator ONLY
+ *  - GET /                → Cell Coordinator, College Admin, Super Admin (read-only campus overview)
+ *  - GET /categories, /:id → Cell Coordinator ONLY
+ *  - POST (create)        → Cell Coordinator ONLY
+ *  - PATCH (status)       → Cell Coordinator ONLY
+ *  - DELETE               → Cell Coordinator ONLY
  * -------------------------------------------------
  */
 
@@ -31,14 +32,10 @@ router.use(requireAuth);
 
 // ─── Category lookup (used by the Create Activity form dropdown) ──────────────
 // GET /api/activities/categories
-// Who can call this: Any logged-in staff or coordinator
-router.get(
-  "/categories",
-  requireRole(Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
-  ActivitiesController.listCategories
-);
+// RESTRICTED to Cell Coordinator ONLY
+router.get("/categories", requireRole(Role.CELL_COORDINATOR), ActivitiesController.listCategories);
 
-// ─── List activities for a cell ───────────────────────────────────────────────
+// ─── List activities for a cell (or read-only overview for Admin Dashboard) ──
 // GET /api/activities?cellId=1&status=DRAFT
 // Coordinators are further restricted by requireCellAccess (must own the cell)
 router.get(
@@ -50,11 +47,8 @@ router.get(
 
 // ─── Get single activity detail ───────────────────────────────────────────────
 // GET /api/activities/:id
-router.get(
-  "/:id",
-  requireRole(Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
-  ActivitiesController.getActivity
-);
+// RESTRICTED to Cell Coordinator ONLY
+router.get("/:id", requireRole(Role.CELL_COORDINATOR), ActivitiesController.getActivity);
 
 // ─── Create new activity ──────────────────────────────────────────────────────
 // POST /api/activities

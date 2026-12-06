@@ -155,10 +155,6 @@ export const CreateActivityPage: React.FC = () => {
     const raw = localStorage.getItem("almalink_user");
     if (raw) user = JSON.parse(raw);
   } catch {}
-  const isCoordinator = user
-    ? user.role === "CELL_COORDINATOR"
-    : window.location.pathname.startsWith("/coordinator");
-  const basePath = isCoordinator ? "/coordinator" : "/admin";
   const resolvedCellId = user?.cellId || cellsList[0]?.cellId || 1;
   const resolvedCellName =
     cellsList.find((c) => c.cellId === resolvedCellId)?.name || user?.cellName || "Assigned Cell";
@@ -184,8 +180,8 @@ export const CreateActivityPage: React.FC = () => {
   const onSubmit = (data: CreateActivityInput) => {
     createActivity(data, {
       onSuccess: () => {
-        // After creation, go back to the activities list
-        navigate(`${basePath}/activities`);
+        // After creation, go back to the coordinator activities list
+        navigate("/coordinator/activities");
       },
     });
   };
@@ -199,8 +195,8 @@ export const CreateActivityPage: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         <AdminHeader
           breadcrumbs={[
-            { label: "Workspace", href: `${basePath}/dashboard` },
-            { label: "Activities", href: `${basePath}/activities` },
+            { label: "Workspace", href: "/coordinator/dashboard" },
+            { label: "Activities", href: "/coordinator/activities" },
             { label: "Add New Event" },
           ]}
         />

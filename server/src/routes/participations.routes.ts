@@ -17,18 +17,18 @@ const router = Router();
 // All participation routes require a valid login session
 router.use(requireAuth);
 
-// Record alumni attendance & award contribution points (Coordinators & Admins)
+// Record alumni attendance & award contribution points (Cell Coordinator ONLY)
 router.post(
   "/",
-  requireRole(Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  requireRole(Role.CELL_COORDINATOR),
   validateBody(recordParticipationSchema),
   ParticipationsController.recordAttendance
 );
 
-// Get activity participation roster
+// Get activity participation roster (Cell Coordinator ONLY)
 router.get(
   "/activity/:activityId",
-  requireRole(Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  requireRole(Role.CELL_COORDINATOR),
   ParticipationsController.getByActivity
 );
 
