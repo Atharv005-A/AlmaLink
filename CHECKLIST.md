@@ -96,7 +96,7 @@
 ### 2.4 Admin Sub-Screen: Profile Verification Review (`Figma: 3314:45528`) 👤 [OUR SCOPE - Module 2]
 - [x] Side-by-side comparison of Submitted Data vs College Record reference.
 - [x] View submitted phone number, email, enrollment number, and course.
-- [ ] "Approve & Activate" button:
+- [x] "Approve & Activate" button:
   - [x] Changes status to `VERIFIED`.
   - [x] Dispatches automated welcome email via Brevo.
   - [ ] Sends WhatsApp welcome message via `whatsapp-web.js` *(on hold)*.
@@ -171,71 +171,68 @@
 *(Persona: Prof. Meera Kulkarni — Technical Cell Coordinator)*
 
 ### 3.1 Coordinator Navigation & Cell Scope 👤 [OUR SCOPE - Module 5]
-- [ ] Left sidebar filtered to Coordinator's specific permissions:
+- [x] Left sidebar filtered to Coordinator's specific permissions:
   - `Dashboard`
+  - `Activities` (scoped to their cell only; Cell Coordinator exclusive)
+  - `Invitations` (cell invitations; Cell Coordinator exclusive)
+  - `Attendance & Points` (post-event attendance & points recording; Cell Coordinator exclusive)
+  - `Leaderboard` (private internal rankings)
+  - `Awards & Honors` (seasonal nominations & voting)
   - `Alumni directory` (read-only search for invitation matching)
-  - `Activities` (scoped to their cell only)
-  - `Invitations` (cell invitations)
-  - `Participation` (post-event attendance verification)
-  - `Annual Awards` (seasonal nomination widget)
   - `Notifications`
-- [ ] Header banner with active cell scope: *"Assigned cell • Technical Cell"*.
+- [x] Header badge and workspace banner with active cell scope: *"Assigned cell · [Cell Name]"*.
 
 ### 3.2 Coordinator Dashboard (`Figma: 3314:46128`) 👤 [OUR SCOPE - Module 5 & 8]
-- [ ] Scoped Metric Cards:
+- [x] Scoped Metric Cards:
   - Upcoming Activities for their cell.
-  - Approved Alumni Participations (current semester/quarter).
-  - Pending Invitations / Waiting for Response count.
-- [ ] "Create Activity" CTA button.
-- [ ] Quick list of upcoming cell events with RSVP progress bars.
+  - Approved Alumni Participations.
+  - Waiting for Responses count.
+  - Pending Attendance Reviews count.
+- [x] "Create Activity" CTA button.
+- [x] Quick list of upcoming cell events with RSVP progress bars.
 
 ### 3.3 Activities & Event Management (`Figma: 3314:45796`, `3314:45877`) 👥 [FRIEND'S SCOPE - Module 3]
-- [ ] Activity List view with filter by status: `Draft`, `Published`, `Ongoing`, `Completed`.
-- [ ] "Create Activity" Form:
-  - Title, Description, Activity Category (Guest Lecture, Hackathon, Mock Interview, Sports, etc.).
-  - Date, Time, Venue / Online meeting URL.
-  - Required Alumni Expertise & Target Batch range.
-  - Expected Role (Speaker, Judge, Mentor, Panelist).
-  - Contribution Points Weight (default from scoring policy).
-- [ ] Lifecycle transitions: Save as Draft ➔ Publish ➔ Mark Completed.
+- [x] Activity List view with filter by status: `Draft`, `Published`, `Ongoing`, `Completed`.
+- [x] "Create Activity" Form:
+  - [x] Title, Description, Activity Category (Guest Lecture, Hackathon, Mock Interview, Sports, etc.).
+  - [x] Date, Time, Venue / Online meeting URL.
+  - [x] Required Alumni Expertise tags.
+  - [ ] Target Batch range selector *(optional enhancement)*.
+  - [x] Contribution Points Weight.
+- [x] Lifecycle transitions: Save as Draft ➔ Publish ➔ Ongoing ➔ Mark Completed.
 
 ### 3.4 Find & Invite Alumni (`Figma: 3314:45957`) 👥 [FRIEND'S SCOPE - Module 4]
-- [ ] **Smart Matchmaking & Recommendation Engine**:
-  - Automatically compares Activity tags against Alumni profile tags (`skills`, `expertise`, `preferredActivities`).
-  - Displays match percentage badges (`100% Match ⭐`, `67% Match`).
+- [x] **Smart Matchmaking & Recommendation Engine**:
+  - Automatically compares Activity tags against Alumni profile tags (`skills`, `expertise`).
+  - Displays match percentage badges (`100% Match ⭐`, `% Match`).
   - Sorts recommendations to the top of the coordinator's invite view.
-  - "Invite All High-Match Alumni" 1-click bulk selection button.
-- [ ] Manual multi-criteria filters:
-  - Filter by industry, experience level, batch years, and preferred contribution format (Online/In-Person).
-- [ ] Multi-select checkboxes for batch invitations.
+  - "Select All ≥ 75% Matches" 1-click bulk selection button.
+- [ ] Manual multi-criteria filters (industry, experience level, batch years, Online/In-Person format on matchmaking page — currently search + min-match % slider/buttons).
+- [x] Multi-select checkboxes for batch invitations.
 
-- [ ] "Select All Matching" action.
-- [ ] Dispatch Modal:
-  - Preview invitation message.
-  - Set RSVP deadline.
-  - Channel toggles: Email (Brevo) and WhatsApp (`whatsapp-web.js`).
-- [ ] Single-click "Dispatch Invitations" with automated progress bar.
+- [x] "Select All" action.
+- [x] Dispatch Modal:
+  - Set Expected Role, RSVP deadline, and personalized invitation note.
+  - Channel toggles: Email (Brevo) and WhatsApp UI option *(WhatsApp integration on hold)*.
+- [x] Single-click "Dispatch Invitations".
 
 ### 3.5 Invitation Tracking (`Figma: 3314:46042`) 👥 [FRIEND'S SCOPE - Module 4]
-- [ ] Per-activity invitation roster:
-  - Columns: Alumnus Name, Organization, Sent Date, Channels, Status (`Sent`, `Accepted`, `Declined`, `Expired`).
+- [x] Per-activity invitation roster:
+  - Columns: Alumnus, Expected Role, Channels, Sent Date, Status (`Sent`, `Accepted`, `Declined`, `Expired`), Response Note.
   - Response notes / availability messages from alumni.
-- [ ] "Send Reminder" button for pending responses.
+- [x] "Send Reminder" button for pending responses.
 
 ### 3.6 Post-Event Participation Recording (`Figma: 3314:46261`) 👥 [FRIEND'S SCOPE - Module 6]
-- [ ] Attendance roster of alumni who accepted the invitation:
+- [x] Attendance roster of alumni who accepted the invitation:
   - Attendance toggle: `Attended` / `Absent`.
   - Contribution Role confirmation (e.g. Keynote Speaker, Panel Judge).
-  - Upload supporting evidence (event photo, feedback summary, brochure).
-- [ ] "Submit for Points Verification" button (sends to Admin Approval Queue if score > threshold).
+  - Supporting evidence link (`evidenceUrl`).
+- [x] Instant verified contribution points recording *(Coordinator-only workflow; standalone Admin Approval Queue intentionally omitted)*.
 
 ### 3.7 Annual Awards: Coordinator Nomination Workflow 👤 [OUR & FRIEND'S INTERSECTION - Modules 5 & 7]
-- [ ] "Nominate for Alumni of the Year" seasonal card on dashboard.
-- [ ] Selection modal restricted to alumni who contributed to this coordinator's cell:
-  - Pick up to 3 alumni.
-  - Add justification/citation for each nominee.
-  - Submit nomination (locks when 3 are submitted).
-- [ ] Cast vote in final voting round (1 vote per coordinator).
+- [x] Seasonal Annual Awards nomination & voting tabs (`Awards & Honors`).
+- [x] Nomination modal with up to 3 cell nominations and justification/citation submission.
+- [x] Cast vote in final voting round (1 vote per staff member).
 
 ---
 
@@ -259,12 +256,12 @@
 - [x] "Save Profile" button with instant feedback banner.
 
 ### 4.4 Alumni Invitations Hub (`Figma: 3314:47466`) 👥 [FRIEND'S SCOPE - Module 4]
-- [ ] List of pending invitations from college cells:
+- [x] List of pending invitations from college cells:
   - Card shows: Event Title, Cell Name, Date, Expected Role, RSVP Deadline, Description.
-- [ ] Action buttons:
+- [x] Action buttons:
   - "Accept Invitation" (prompts for optional note/availability confirmation).
   - "Decline" (prompts for quick reason: Schedule conflict, Outside expertise, etc.).
-- [ ] History of past invitations with RSVP status.
+- [x] History of past invitations with RSVP status.
 
 ### 4.5 Alumni Notifications (`Figma: 3314:47544`) 👤 [OUR SCOPE - Module 8]
 - [x] Alerts for new invitations received.
@@ -277,38 +274,31 @@
 *(Friend's Scope — Modules 6 & 7)*
 
 ### 5.1 Internal Private Leaderboard (`Figma: 3314:46444`) 👥 [FRIEND'S SCOPE - Module 7]
-- [ ] **Strict Access Control**: Accessible ONLY to authorized college staff; hidden from public and alumni.
-- [ ] Tabs:
-  - Overall Ranking
-  - Category / Cell Rankings (Placement, Technical, Cultural, Sports, Mentorship).
-- [ ] Filters:
-  - Academic Batch / Graduation Year.
-  - Academic Year date range.
-- [ ] Table Columns: Rank, Alumnus Name, Batch, Primary Cell, Total Activities Completed, Verified Points.
-- [ ] Expandable row to view exact points breakdown per activity.
+- [x] **Strict Access Control**: Accessible ONLY to authorized college staff; hidden from public and alumni.
+- [x] Tabs / Filters:
+  - Overall Ranking & Cell Rankings
+  - Academic Batch / Graduation Year & Academic Year selector
+- [x] Table Columns: Rank, Alumnus, Batch, Primary Cell, Sessions, Points, View Breakdown.
+- [x] Breakdown view/modal showing exact points breakdown per activity.
 
 ### 5.2 Annual Awards: Shortlist & Voting Flow (`Figma: 3314:46554`, `3314:46645`) 👥 [FRIEND'S SCOPE - Module 7]
-- [ ] **Top 5 Shortlist Draft (`3314:46554`)**:
-  - Aggregates the 3 nominations submitted by each Cell Coordinator.
-  - Displays coordinator citations and points for each nominee.
-- [ ] **Staff Voting Round**:
-  - Admin opens the voting window.
-  - Authorized staff cast votes for "Alumnus of the Year".
-  - Live vote tally visible only to College Administrator.
-- [ ] **Winner Approval & Certificate Generation (`3314:46645`, `3314:46718`)**:
-  - College Admin confirms final winners.
-  - Automated PDF certificate generation with IMCC Pune branding, signature, and citation.
-  - Downloadable and shareable certificate preview.
+- [x] **Top 5 Shortlist Draft (`3314:46554`)**:
+  - Aggregates cell nominations submitted by coordinators with citations and points.
+- [x] **Staff Voting Round**:
+  - Authorized staff cast votes for "Alumnus of the Year" (1 vote per staff member per year).
+- [x] **Winner Approval & Certificate Generation (`3314:46645`, `3314:46718`)**:
+  - College Admin confirms final winner.
+  - Printable/downloadable IMCC branded certificate preview.
 
 ### 5.3 Configurable Scoring Rubric Settings (`Figma: 3314:46772`) 👥 [FRIEND'S SCOPE - Module 6]
-- [ ] Editable points matrix for college activity types:
-  - Delivering Guest Lecture / Keynote (e.g. 20 pts).
-  - Judging Hackathon / Technical Competition (e.g. 15 pts).
-  - Conducting Mock Interviews / Placement Training (e.g. 15 pts).
-  - Project Mentoring (per project / semester) (e.g. 10 pts).
-  - Cultural / Sports Event Judging (e.g. 10 pts).
-  - Panelist / Round-table Discussion (e.g. 10 pts).
-- [ ] Admin approval threshold setting (e.g., any score adjustment > 25 pts requires dual sign-off).
+- [x] Editable points matrix for college activity types:
+  - Delivering Guest Lecture / Keynote (20 pts).
+  - Judging Hackathon / Technical Competition (15 pts).
+  - Conducting Mock Interviews / Placement Training (15 pts).
+  - Project Mentoring (10 pts).
+  - Cultural / Sports Event Evaluation (10 pts).
+  - Panelist / Round-table Discussion (10 pts).
+- [ ] Persisted dual sign-off threshold enforcement in DB *(UI preview control only; standalone Approval Queue omitted)*.
 
 ---
 
