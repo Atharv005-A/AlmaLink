@@ -7,6 +7,7 @@ import {
   parsePositiveIntQuery,
 } from "../utils/alumni-query.js";
 import {
+  AdminAdjustPointsInput,
   AdminAlumniStatusInput,
   AdminAlumniUpdateInput,
   AuditAction,
@@ -804,6 +805,92 @@ export class AlumniController {
     } catch (err: unknown) {
       console.error("[ADMIN ALUMNI STATUS ERROR]:", err);
       res.status(500).json({ status: "error", message: "Failed to update account status." });
+    }
+  }
+
+  /**
+   * PATCH /api/alumni/:id/points
+   * Admin adjusts points for an existing participation record with a mandatory audit reason
+   */
+  static async adjustAlumniPoints(req: Request, res: Response): Promise<void> {
+    try {
+      const adminUserId = req.user?.userId;
+      const alumniId = AlumniController.parsePositiveId(req.params.id);
+      if (!adminUserId || !alumniId) {
+        res.status(400).json({ status: "fail", message: "Invalid request parameters." });
+        return;
+      }
+
+      const { participationId, newPoints, reason } = req.body as AdminAdjustPointsInput;
+      const participation = await prisma.participation.findFirst({
+        where: { participationId, alumniId },
+        include: {
+          activity: { select: { title: true } },
+          alumni: { include: { user: { select: { userId: true, fullName: true } } } },
+        },
+      });
+
+      if (!participation) {
+        res.status(404).json({
+          status: "fail",
+          message: "Participation record not found for this alumnus.",
+        });
+        return;
+      }
+
+      const previousPoints = participation.pointsAwarded;
+      const delta = newPoints - previousPoints;
+      const clientIp = AlumniController.getClientIp(req);
+
+      await prisma.$transaction(async (tx) => {
+        await tx.participation.update({
+          where: { participationId },
+          data: {
+            pointsAwarded: newPoints,
+            verifiedById: adminUserId,
+            verifiedAt: new Date(),
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            userId: adminUserId,
+            action: AuditAction.POINTS_ADJUSTED,
+            entityType: "Participation",
+            entityId: participationId,
+            details: JSON.stringify({
+              alumniId,
+              alumniName: participation.alumni.user.fullName,
+              activityTitle: participation.activity.title,
+              previousPoints,
+              newPoints,
+              delta,
+              reason,
+            }),
+            ipAddress: clientIp,
+          },
+        });
+
+        await NotificationService.createNotification(
+          {
+            userId: participation.alumni.user.userId,
+            title: "Contribution Points Adjusted",
+            message: `Points for "${participation.activity.title}" were updated from ${previousPoints} to ${newPoints} pts. Reason: ${reason}`,
+            type: "INFO",
+            link: "/alumni/home",
+          },
+          tx
+        );
+      });
+
+      res.status(200).json({
+        status: "success",
+        message: "Contribution points adjusted and logged cleanly.",
+        data: { participationId, previousPoints, newPoints, delta },
+      });
+    } catch (err: unknown) {
+      console.error("[ADMIN ADJUST POINTS ERROR]:", err);
+      res.status(500).json({ status: "error", message: "Failed to adjust contribution points." });
     }
   }
 }

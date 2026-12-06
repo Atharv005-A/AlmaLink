@@ -2,7 +2,12 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { requireRole } from "../middleware/rbac.middleware.js";
 import { validateBody } from "../middleware/validate.middleware.js";
-import { Role, adminAlumniStatusSchema, adminAlumniUpdateSchema } from "@almalink/shared";
+import {
+  Role,
+  adminAdjustPointsSchema,
+  adminAlumniStatusSchema,
+  adminAlumniUpdateSchema,
+} from "@almalink/shared";
 import { AlumniController } from "../controllers/alumni.controller.js";
 
 const router = Router();
@@ -28,6 +33,12 @@ router.patch(
   requireRole(Role.SUPER_ADMIN, Role.COLLEGE_ADMIN),
   validateBody(adminAlumniStatusSchema),
   AlumniController.updateAlumniStatus
+);
+router.patch(
+  "/:id/points",
+  requireRole(Role.SUPER_ADMIN, Role.COLLEGE_ADMIN),
+  validateBody(adminAdjustPointsSchema),
+  AlumniController.adjustAlumniPoints
 );
 
 export default router;

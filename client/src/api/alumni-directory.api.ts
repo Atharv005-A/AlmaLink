@@ -104,4 +104,15 @@ export const alumniDirectoryApi = {
     );
     return res.data;
   },
+
+  adjustAlumniPoints: async (
+    id: number | string,
+    payload: { participationId: number; newPoints: number; reason: string }
+  ): Promise<{ status: string; message: string }> => {
+    const res = await apiClient.patch<{ status: string; message: string }>(
+      `/alumni/${id}/points`,
+      payload
+    );
+    return res.data;
+  },
 };
