@@ -17,50 +17,50 @@
 ## 1. 🌐 Public & Unauthenticated Workflows
 
 ### 1.1 Shared Authentication (`Figma: 3314:45055`) 👤 [OUR SCOPE - Module 1]
-- [ ] Split-screen visual layout: Left MES IMCC branded hero banner, right credential form.
-- [ ] Email address and password input fields with inline validation.
-- [ ] "Remember me" checkbox functionality.
-- [ ] "Forgot password?" navigation link.
-- [ ] Automatic role-based routing upon successful authentication:
+- [x] Split-screen visual layout: Left MES IMCC branded hero banner, right credential form.
+- [x] Email address and password input fields with inline validation.
+- [x] "Remember me" checkbox functionality.
+- [x] "Forgot password?" navigation link.
+- [x] Automatic role-based routing upon successful authentication:
   - Super Admin / College Admin ➔ Admin Dashboard (`/admin/dashboard`)
   - Cell Coordinator ➔ Coordinator Cell Workspace (`/coordinator/dashboard`)
   - Verified Alumnus ➔ Alumni Portal Home (`/alumni/home`)
   - Pending Alumnus ➔ Registration Pending Notice (`/alumni/pending`)
-- [ ] Institutional footer: "Staff accounts are created by college administrator", support email `alumni@imcc.mespune.in`.
+- [x] Institutional footer: "Staff accounts are created by college administrator", support email `alumni@imcc.mespune.in`.
 
 ### 1.2 Password Recovery & Reset (`Figma: 3314:45087`) 👤 [OUR SCOPE - Module 1]
-- [ ] Email input form with domain/format validation.
-- [ ] Integration with **Brevo Email Service** to dispatch secure, time-limited reset tokens.
-- [ ] Password reset screen with confirmation field and strength indicator (min 8 chars, uppercase, number).
-- [ ] Success state and redirect to login.
+- [x] Email input form with domain/format validation.
+- [x] Integration with **Brevo Email Service** to dispatch secure, time-limited reset tokens.
+- [x] Password reset screen with confirmation field and strength indicator (min 8 chars, uppercase, number).
+- [x] Success state and redirect to login.
 
 ### 1.3 Staff / Teacher Onboarding Invitation Link (`Figma: 3314:45273`) 👤 [OUR SCOPE - Module 1]
-- [ ] Secure token acceptance link sent via Brevo when Admin adds staff.
-- [ ] Display staff member's pre-filled details (Name, Assigned Cell, College Email).
-- [ ] "Set Your Password" form with password confirmation.
-- [ ] One-click activation into the Cell Coordinator workspace.
+- [x] Secure token acceptance link sent via Brevo when Admin adds staff.
+- [x] Display staff member's pre-filled details (Name, Assigned Cell, College Email).
+- [x] "Set Your Password" form with password confirmation.
+- [x] One-click activation into the Cell Coordinator workspace.
 
 ### 1.4 Alumni Public Registration (`Figma: 3314:45114`) 👤 [OUR SCOPE - Module 2]
-- [ ] Full Name field.
-- [ ] 10-digit Indian Mobile Number field with regex validation (`^[6-9]\d{9}$`).
-- [ ] Institutional / Personal Email address.
-- [ ] Password with complexity check (min 8 chars, 1 uppercase, 1 number).
-- [ ] Academic Program selector (MCA, MBA, etc.).
-- [ ] Graduation Year selector (validates that year cannot be in the future).
-- [ ] College Enrollment / Roll Number field ("Use the number on your college records").
-- [ ] Mandatory Consent Checkbox: *"I consent to IMCC storing my profile and contacting me for college activities."*
-- [ ] Inline error states: highlight invalid fields with clear corrective instructions.
-- [ ] Form submission triggers notification to Admin Verification Queue.
-- [ ] Sends confirmation email via Brevo.
+- [x] Full Name field.
+- [x] 10-digit Indian Mobile Number field with regex validation (`^[6-9]\d{9}$`).
+- [x] Institutional / Personal Email address.
+- [x] Password with complexity check (min 8 chars, 1 uppercase, 1 number).
+- [x] Academic Program selector (MCA, MBA, etc.).
+- [x] Graduation Year selector (validates that year cannot be in the future).
+- [x] College Enrollment / Roll Number field ("Use the number on your college records").
+- [x] Mandatory Consent Checkbox: *"I consent to IMCC storing my profile and contacting me for college activities."*
+- [x] Inline error states: highlight invalid fields with clear corrective instructions.
+- [x] Form submission triggers notification to Admin Verification Queue.
+- [x] Sends confirmation email via Brevo.
 
 ### 1.5 Registration Pending Verification Notice (`Figma: 3314:45166`) 👤 [OUR SCOPE - Module 2]
-- [ ] Confirmation screen: *"You're on the list, [Name]. Account created successfully."*
-- [ ] Multi-step status timeline:
+- [x] Confirmation screen: *"You're on the list, [Name]. Account created successfully."*
+- [x] Multi-step status timeline:
   - Step 1: Registration received (Completed ✅).
   - Step 2: Verification against college records (Pending ⏳).
-- [ ] Notice text: "Verification usually takes 2-3 working days. We'll email [Email] once approved."
-- [ ] "Back to sign in" button.
-- [ ] Restricts unverified alumni from accessing events, invitations, or directory.
+- [x] Notice text: "Verification usually takes 2-3 working days. We'll email [Email] once approved."
+- [x] "Back to sign in" button.
+- [x] Restricts unverified alumni from accessing events, invitations, or directory.
 
 ---
 
@@ -68,102 +68,102 @@
 *(Persona: Dr. Anjali Joshi — HOD & College Administrator)*
 
 ### 2.1 Navigation & Global Layout 👤 [OUR SCOPE]
-- [ ] Left dark sidebar (`#161D2C`) with `IMCC AlmaLink` branding and "INTERNAL ONLY - College staff" badge.
-- [ ] Active route indicator with Iris Indigo accent (`#5D5FEF`).
-- [ ] Admin profile footer card (Avatar, Name, Role `HOD • Administrator`, Logout button).
-- [ ] Global notification bell with unread badge counter.
-- [ ] Breadcrumbs navigation on all inner pages.
+- [x] Left dark sidebar (`#161D2C`) with `IMCC AlmaLink` branding and role-scoped navigation.
+- [x] Active route indicator with Iris Indigo accent (`#5D5FEF`).
+- [x] Admin profile footer card (Avatar, Name, Role `HOD • Administrator`, Logout button with confirmation modal).
+- [x] Global notification bell with unread badge counter.
+- [x] Breadcrumbs navigation on all inner pages.
 
 ### 2.2 Admin Tab: Dashboard (`Figma: 3314:45305`) 👤 [OUR SCOPE - Module 8]
-- [ ] Metric Cards:
+- [x] Metric Cards:
   - Verified Alumni Count (e.g., 284, "+16 verified this month").
   - Pending Verifications Count (e.g., 18, "6 need follow-up") with 1-click link to queue.
   - Active Activities / Events in progress.
   - Overall Invitation Response Rate percentage.
-- [ ] Quick Action Buttons: "Export Summary Report", "Create Cell", "Add Staff Coordinator".
-- [ ] Cell-wise Participation Bar Chart (Placement, Technical, Cultural, Sports, Entrepreneurship).
-- [ ] Recent Activity Feed / Latest verified alumni list.
+- [x] Quick Action Buttons: "Export Summary Report", "Create Cell", "Add Staff Coordinator".
+- [x] Cell-wise Participation Bar Chart (Placement, Technical, Cultural, Sports, Entrepreneurship).
+- [x] Recent Activity Feed / Latest verified alumni list.
 
 ### 2.3 Admin Tab: Alumni Verification Queue (`Figma: 3314:45444`) 👤 [OUR SCOPE - Module 2]
-- [ ] Filterable table of unverified alumni registrations:
+- [x] Filterable table of unverified alumni registrations:
   - Columns: Full Name, Program, Batch/Grad Year, Enrollment No., Mobile, Submitted Date, Actions.
   - Search by Name or Enrollment Number.
   - Filter by Program (MCA, MBA) and Batch Year.
-- [ ] "Export Queue" button (CSV export).
-- [ ] Status pill: `Awaiting Review` / `Follow-up Required`.
-- [ ] Quick "Review" action button leading to detailed modal or review page.
+- [x] "Export Queue" button (CSV export).
+- [x] Status pill: `Awaiting Review` / `Follow-up Required`.
+- [x] Quick "Review" action button leading to detailed modal or review page.
 
 ### 2.4 Admin Sub-Screen: Profile Verification Review (`Figma: 3314:45528`) 👤 [OUR SCOPE - Module 2]
-- [ ] Side-by-side comparison of Submitted Data vs College Record reference.
-- [ ] View submitted phone number, email, enrollment number, and course.
+- [x] Side-by-side comparison of Submitted Data vs College Record reference.
+- [x] View submitted phone number, email, enrollment number, and course.
 - [ ] "Approve & Activate" button:
-  - Changes status to `VERIFIED`.
-  - Dispatches automated welcome email via Brevo.
-  - Sends WhatsApp welcome message via `whatsapp-web.js`.
-  - Creates immutable record in Audit Log.
-- [ ] "Reject" button:
+  - [x] Changes status to `VERIFIED`.
+  - [x] Dispatches automated welcome email via Brevo.
+  - [ ] Sends WhatsApp welcome message via `whatsapp-web.js` *(on hold)*.
+  - [x] Creates immutable record in Audit Log.
+- [x] "Reject" button:
   - Prompts for rejection reason (e.g. "Enrollment number mismatch").
   - Dispatches notification email explaining the issue.
   - Records rejection action in Audit Log.
 
 ### 2.5 Admin Tab: Staff Alumni Directory (`Figma: 3314:45619`) 👤 [OUR SCOPE - Module 2]
-- [ ] Comprehensive searchable directory of all verified alumni.
-- [ ] Filters:
+- [x] Comprehensive searchable directory of all verified alumni.
+- [x] Filters:
   - By Academic Program (MCA, MBA).
-  - By Batch / Graduation Year range.
+  - By Batch / Graduation Year.
   - By Industry (IT, Banking, Consulting, Healthcare, etc.).
   - By Skills / Technical Expertise (Python, React, AWS, Finance, etc.).
-  - By Willingness & Availability format (Online, In-Person, Weekends).
-- [ ] Alumnus card / row showing: Avatar, Name, Batch, Current Org & Designation, Top Skills, Contribution Points badge.
-- [ ] Search bar with instant debounced filtering.
-- [ ] Export directory data as CSV / Excel.
+  - By Willingness & Availability format (Online, In-Person, Hybrid).
+- [x] Alumnus card / row showing: Avatar, Name, Batch, Current Org & Designation, Top Skills, Contribution Points badge.
+- [x] Search bar with filtering.
+- [x] Export directory data as CSV / Excel.
 
 ### 2.6 Admin Sub-Screen: View Alumnus Profile (`Figma: 3314:45697`) 👤 [OUR SCOPE - Module 2]
-- [ ] Header banner with Alumni Unique ID (e.g., `AL-0108`), Name, Program & Batch.
-- [ ] Verified checkmark badge and contact details (Email, Phone, LinkedIn).
-- [ ] Professional details section: Current Organization, Designation, Industry, Years of Experience.
-- [ ] Skills chips and Areas of Expertise tags.
-- [ ] Engagement Preferences: Availability, Preferred Formats, Preferred Activity types.
-- [ ] Historical Contribution Ledger: Table of all past activities attended, dates, cell, role, and points earned.
-- [ ] Admin actions: Edit Profile, Deactivate Account, Adjust Points (with mandatory reason).
+- [x] Header banner with Alumni Unique ID (e.g., `AL-0108`), Name, Program & Batch.
+- [x] Verified checkmark badge and contact details (Email, Phone, LinkedIn).
+- [x] Professional details section: Current Organization, Designation, Industry, Years of Experience.
+- [x] Skills chips and Areas of Expertise tags.
+- [x] Engagement Preferences: Availability, Preferred Formats, Preferred Activity types.
+- [x] Historical Contribution Ledger: Table of all past activities attended, dates, cell, role, and points earned.
+- [x] Admin actions: Edit Profile, Deactivate Account, Adjust Points (with mandatory reason).
 
 ### 2.7 Admin Tab: Staff & Cells Management (`Figma: 3314:46982`, `3314:46836`) 👤 [OUR SCOPE - Module 5]
-- [ ] **Cells Overview Section (`3314:46982`)**:
+- [x] **Cells Overview Section (`3314:46982`)**:
   - Grid of configured college cells: Placement & Career, Technical & Co-curricular, Cultural, Sports, Entrepreneurship, Research & Seminars.
   - Card displays: Cell Code, Name, Assigned Lead/Coordinators, Total Activities Hosted, Total Alumni Engaged.
   - "Create New Cell" button (`Figma: 3314:47045` modal with Cell Name, Code, Description).
   - Toggle Cell Active / Inactive status.
-- [ ] **Staff Directory Section (`3314:46836`)**:
+- [x] **Staff Directory Section (`3314:46836`)**:
   - Table of all college staff and assigned roles.
   - Columns: Staff Name, Email, Assigned Cell, Role (College Admin, Cell Coordinator), Status (Active, Invited), Last Login.
   - "Add Staff Coordinator" button (`Figma: 3314:46917`).
-- [ ] **Add Staff Invitation Modal (`Figma: 3314:46917`)**:
+- [x] **Add Staff Invitation Modal (`Figma: 3314:46917`)**:
   - Fields: Full Name, College Email, Department, Select Assigned Cell, Role selection.
   - "Send Invitation" button: Dispatches onboarding link with token via Brevo.
 
 ### 2.8 Admin Tab: College Engagement Reports (`Figma: 3314:47100`) 👤 [OUR SCOPE - Module 8]
-- [ ] Engagement metrics by Academic Year:
+- [x] Engagement metrics by Academic Year:
   - Total alumni engaged vs registered pool.
-  - Activity distribution across cells (Pie/Doughnut chart).
-  - Invitation acceptance rate trends (Bar chart).
-  - Top contributing batches / graduation years.
-- [ ] Report generation controls:
+  - Activity distribution across cells (Donut chart).
+  - Cell engagement distribution (Bar chart).
+  - Academic program breakdown.
+- [x] Report generation controls:
   - Date Range picker.
   - Filter by Cell / Department.
   - Filter by Activity Category.
-- [ ] "Download Report" button (Formatted CSV / PDF export).
+- [x] "Download Report" button (Formatted CSV / Excel / Print-ready PDF export).
 
 ### 2.9 Admin Tab: Read-Only Audit Log (`Figma: 3314:47288`) 👤 [OUR SCOPE - Module 8]
-- [ ] Immutable tabular ledger tracking critical institutional actions:
+- [x] Immutable tabular ledger tracking critical institutional actions:
   - Columns: Timestamp (IST), Actor (Staff Name & Role), Action Type, Target Entity, Details, IP Address.
   - Action Types: `ALUMNI_VERIFIED`, `ALUMNI_REJECTED`, `STAFF_INVITED`, `CELL_CREATED`, `POINTS_ADJUSTED`, `ROLE_CHANGED`, `LOGIN_FAILURE`.
-- [ ] Filter by Actor, Action Type, or Date Range.
-- [ ] Tamper-evident, read-only interface (no delete or edit buttons).
+- [x] Filter by Actor, Action Type, or Date Range.
+- [x] Tamper-evident, read-only interface (no delete or edit buttons).
 
 ### 2.10 Admin Tab: Notifications (`Figma: 3314:47228`) 👤 [OUR SCOPE - Module 8]
-- [ ] Notification feed grouped by "Today", "Yesterday", and "Earlier".
-- [ ] Real-time alerts for: New alumni registrations, Pending approvals, Coordinator nomination submissions.
-- [ ] "Mark all as read" button.
+- [x] Notification feed grouped by "Today", "Yesterday", and "Earlier".
+- [x] Real-time alerts for: New alumni registrations, Pending approvals, Coordinator nomination submissions.
+- [x] "Mark all as read" button.
 
 ---
 
@@ -243,37 +243,20 @@
 *(Persona: Aarav Deshmukh — MCA Class of 2018)*
 
 ### 4.1 Alumni Layout & Privacy Guarantee 👤 [OUR SCOPE - Module 2]
-- [ ] Top horizontal navigation bar: `Home`, `Invitations`, `My profile`, `Notifications`.
-- [ ] Prominent privacy badge: *"Your profile and contribution records stay private."*
-- [ ] Alumni identity pill: Avatar, Name, Program & Batch (e.g., `AD • MCA Class of 2018`).
+- [x] Navigation sidebar & header dropdown (`Home`, `Invitations`, `My profile`, `Notifications`).
+- [x] Privacy-scoped records ("Your profile and contribution records stay private" — alumni only view own history).
+- [x] Alumni identity card & header dropdown (Avatar, Name, Program & Batch, Sign Out confirmation).
 
 ### 4.2 Alumni Home & Contribution History (`Figma: 3314:47367`) 👤 [OUR SCOPE - Module 2]
-- [ ] Welcome header: *"Welcome back, Aarav. Here is your campus engagement summary."*
-- [ ] Personal Engagement Stats:
-  - Total Activities Participated.
-  - Cells Contributed To (e.g., Technical & Placement).
-  - Verified Contribution Points earned.
-  - Total Hours of Mentorship / Sessions.
-- [ ] Interactive Timeline / Table of past contributions:
-  - Event title, cell, date, role performed, points awarded.
-- [ ] Upcoming Accepted Activities card with event links / venue details.
+- [x] Welcome header and personal engagement stats (Contributions, Points, Pending Review, Upcoming Visits).
+- [x] Timeline / Table of past contributions & pending reviews.
+- [x] Upcoming Accepted Activities card with event links / venue details.
 
 ### 4.3 Alumni Profile Completion & Preferences (`Figma: 3314:45198`) 👤 [OUR SCOPE - Module 2]
-- [ ] Profile Completeness Indicator (e.g. `90% complete` with tip: *"Add your LinkedIn to complete"*).
-- [ ] Professional Information:
-  - Current Organization *
-  - Designation *
-  - Industry * (Dropdown)
-  - LinkedIn Profile URL
-  - Skills chips input (add/remove tags)
-  - Areas of Expertise
-- [ ] Engagement & Availability Preferences:
-  - Availability (Weekends, Weekday evenings, Flexible).
-  - Preferred Format (Online only, In-person only, Hybrid).
-  - Preferred Activities checkboxes (Guest Lectures, Hackathon Judging, Mock Interviews, Student Mentoring, Curriculum Advice).
-  - Availability Notes free-text box.
-- [ ] Identity Card Preview (`AL-0108 • MCA 2018 • Verified`).
-- [ ] "Save Profile" button with instant feedback toast.
+- [x] Profile Completeness Indicator (e.g. `90% complete`).
+- [x] Professional Information (`organization`, `designation`, `industry`, `linkedinUrl`, `skills`, `expertise`).
+- [x] Engagement & Availability Preferences (`availability`, `preferredFormat`, `preferredActivities`, `areaOfInterest`).
+- [x] "Save Profile" button with instant feedback banner.
 
 ### 4.4 Alumni Invitations Hub (`Figma: 3314:47466`) 👥 [FRIEND'S SCOPE - Module 4]
 - [ ] List of pending invitations from college cells:
@@ -284,9 +267,9 @@
 - [ ] History of past invitations with RSVP status.
 
 ### 4.5 Alumni Notifications (`Figma: 3314:47544`) 👤 [OUR SCOPE - Module 8]
-- [ ] Alerts for new invitations received.
-- [ ] Reminders for upcoming confirmed events.
-- [ ] Profile verification and points awarded updates.
+- [x] Alerts for new invitations received.
+- [x] Reminders for upcoming confirmed events.
+- [x] Profile verification and points awarded updates.
 
 ---
 
@@ -332,35 +315,24 @@
 ## 6. ⚙️ Technical, Security & Infrastructure Layer
 
 ### 6.1 Database Schema (Prisma ORM + PostgreSQL)
-- [ ] `User`: id, email, passwordHash, role, status, fullName, phone, avatarUrl, createdAt, updatedAt.
-- [ ] `AlumniProfile`: id, userId, program, gradYear, enrollmentNo, verificationStatus, verificationNote, verifiedById, currentOrg, designation, industry, linkedinUrl, skills, expertise, availability, preferredFormat, preferredActivities, consentGiven, profileCompleted.
-- [ ] `CollegeCell`: id, name, code, description, headStaffId, isActive.
-- [ ] `CellCoordinator`: id, userId, cellId, assignedAt.
-- [ ] `Activity`: id, title, description, cellId, activityType, date, venue, status, pointsWeight, createdById.
-- [ ] `ActivityInvitation`: id, activityId, alumniId, status, rsvpDeadline, responseNote, sentViaEmail, sentViaWhatsapp, respondedAt.
-- [ ] `ParticipationRecord`: id, activityId, alumniId, role, attended, pointsAwarded, evidenceUrl, verifiedById, verifiedAt.
-- [ ] `AwardNomination`: id, academicYear, cellId, alumniId, nominatedById, justification, createdAt.
-- [ ] `AwardVote`: id, nominationId, voterId, academicYear, createdAt (unique [voterId, academicYear]).
-- [ ] `AuditLog`: id, userId, action, entityType, entityId, details, ipAddress, createdAt.
-- [ ] `Notification`: id, userId, title, message, type, isRead, link, createdAt.
-- [ ] `ScoringPolicy`: id, activityType, defaultPoints, description, updatedById.
+- [x] `User`, `AlumniProfile`, `Cell`, `CellCoordinator`, `Activity`, `Invitation`, `Participation`, `ScoringPolicy`, `AwardNomination`, `AwardVote`, `AuditLog`, `Notification` models in `server/prisma/schema.prisma`.
 
 ### 6.2 External Integrations
-- [ ] **Brevo Email Service**:
-  - API / SMTP client configuration with retry logic.
-  - HTML templates for: Registration Welcome, Verification Approved/Rejected, Staff Invitation, Activity Invitation, Password Reset.
-- [ ] **WhatsApp Web Automation (`whatsapp-web.js`)**:
+- [x] **Brevo Email Service**:
+  - API client configuration (`BREVO_API_KEY` REST integration + local simulation fallback).
+  - HTML templates for: Registration Welcome, Verification Approved/Rejected/Changes, Staff Invitation, Activity Invitation, Password Reset.
+- [ ] **WhatsApp Web Automation (`whatsapp-web.js`)** *(kept on hold per request)*:
   - Headless client lifecycle management (initialize, QR generation, authenticated state, auto-reconnect).
   - Admin/Coordinator settings tab showing live QR code for one-time pairing.
   - Bulk queue dispatcher with rate-limiting throttling (1–2s delay per message).
   - Templated message formatter for invitations and status updates.
 
 ### 6.3 Security & Role-Based Access Control (RBAC)
-- [ ] JWT authentication with secure HTTP-only cookies or Bearer auth.
-- [ ] Middleware: `requireAuth`, `requireRole(['SUPER_ADMIN', 'COLLEGE_ADMIN'])`, `requireCellCoordinator`.
-- [ ] Data scoping: Coordinators can only modify activities and invitations for their own cell.
-- [ ] Alumni private information protection (contact details masked from unauthorized viewers).
-- [ ] Complete audit trail logging on every sensitive mutation.
+- [x] JWT authentication with HTTP-only cookies (persistent `30d` when Remember Me is enabled, browser-session cookie when disabled) and Bearer token fallback.
+- [x] Middleware: `requireAuth`, `requireRole(...)`, `requireCellAccess`.
+- [x] Data scoping: Coordinators can only modify activities and invitations for their own cell.
+- [x] Alumni private information protection (contact details hidden from unauthorized alumni viewers).
+- [x] Complete audit trail logging on sensitive mutations.
 
 ---
 
