@@ -1,12 +1,13 @@
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, Search, CheckCircle2, Mail, Loader2 } from "lucide-react";
+import { Plus, Search, CheckCircle2, Mail, Loader2, UserCog, AlertCircle, X } from "lucide-react";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import {
   useCells,
   useStaffList,
   useToggleCell,
+  useAssignCoordinator,
   useUpdateStaffStatus,
   useResendInvite,
   StaffItem,
@@ -23,11 +24,19 @@ export const StaffAndCellsPage: React.FC = () => {
   const [cellFilter, setCellFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
-  // Selected staff for deactivation dialog
+  // Selected staff / modal states
   const [deactivatingStaff, setDeactivatingStaff] = useState<StaffItem | null>(null);
   const [deactivatedSuccess, setDeactivatedSuccess] = useState<string | null>(null);
   const [resendSuccess, setResendSuccess] = useState<string | null>(null);
+  const [assignmentSuccess, setAssignmentSuccess] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [permissionsModalStaff, setPermissionsModalStaff] = useState<StaffItem | null>(null);
+
+  // Coordinator assignment / handover modal state
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [assignCellId, setAssignCellId] = useState<number>(0);
+  const [assignUserId, setAssignUserId] = useState<number>(0);
+  const [assignModalError, setAssignModalError] = useState<string | null>(null);
 
   // Queries & Mutations
   const { data: cellsData, isLoading: cellsLoading, refetch: refetchCells } = useCells();
@@ -41,23 +50,65 @@ export const StaffAndCellsPage: React.FC = () => {
     cell: cellFilter !== "ALL" ? cellFilter : undefined,
     status: statusFilter !== "ALL" ? statusFilter : undefined,
   });
+  const { data: allCoordinators = [] } = useStaffList({ role: "COORDINATOR" });
 
   const updateStaffStatusMutation = useUpdateStaffStatus();
   const resendInviteMutation = useResendInvite();
   const toggleCellMutation = useToggleCell();
+  const assignCoordinatorMutation = useAssignCoordinator();
 
   // Handle Tab Switch
   const handleTabChange = (tab: "staff" | "cells") => {
     setSearchParams({ tab });
   };
 
-  // Staff Counts
-  const totalStaffCount = staffData?.length ?? 8;
-  const totalCellsCount = cellsData?.length ?? 5;
+  // Live Counts
+  const totalStaffCount = staffData?.length ?? 0;
+  const totalCellsCount = cellsData?.length ?? 0;
+  const activeCellsCount = cellsData?.filter((c) => c.isActive).length ?? 0;
+  const unassignedCells = cellsData?.filter((c) => c.coordinators.length === 0) ?? [];
+  const eligibleCoordinators = allCoordinators.filter(
+    (s) => s.status !== "INACTIVE" && s.status !== "ARCHIVED"
+  );
+
+  const openAssignModal = (options?: { cellId?: number; userId?: number }) => {
+    const defaultCellId = options?.cellId || cellsData?.[0]?.cellId || 0;
+    const defaultUserId = options?.userId || eligibleCoordinators[0]?.userId || 0;
+    setAssignCellId(defaultCellId);
+    setAssignUserId(defaultUserId);
+    setAssignModalError(null);
+    setIsAssignModalOpen(true);
+  };
+
+  const handleAssignCoordinator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAssignModalError(null);
+    if (!assignCellId || !assignUserId) {
+      setAssignModalError("Please select both a target cell and an active coordinator.");
+      return;
+    }
+
+    try {
+      await assignCoordinatorMutation.mutateAsync({
+        cellId: assignCellId,
+        userId: assignUserId,
+      });
+      const cellName = cellsData?.find((c) => c.cellId === assignCellId)?.name || "selected cell";
+      const staffName =
+        eligibleCoordinators.find((s) => s.userId === assignUserId)?.fullName || "Coordinator";
+      setAssignmentSuccess(`${staffName} assigned to ${cellName}.`);
+      setIsAssignModalOpen(false);
+    } catch (err: unknown) {
+      setAssignModalError(
+        err instanceof Error ? err.message : "Failed to assign coordinator to cell."
+      );
+    }
+  };
 
   // Handle Deactivation
   const handleConfirmDeactivate = async () => {
     if (!deactivatingStaff) return;
+    setActionError(null);
     try {
       await updateStaffStatusMutation.mutateAsync({
         userId: deactivatingStaff.userId,
@@ -66,42 +117,45 @@ export const StaffAndCellsPage: React.FC = () => {
       setDeactivatedSuccess(deactivatingStaff.fullName);
       setDeactivatingStaff(null);
       refetchStaff();
-    } catch {
-      alert("Failed to deactivate staff account");
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to deactivate staff account.");
     }
   };
 
   // Handle Reactivation
   const handleReactivate = async (staff: StaffItem) => {
+    setActionError(null);
     try {
       await updateStaffStatusMutation.mutateAsync({
         userId: staff.userId,
         status: "ACTIVE",
       });
       refetchStaff();
-    } catch {
-      alert("Failed to reactivate staff account");
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to reactivate staff account.");
     }
   };
 
   // Handle Resend Invite
   const handleResendInvite = async (staff: StaffItem) => {
+    setActionError(null);
     try {
       await resendInviteMutation.mutateAsync(staff.userId);
       setResendSuccess(staff.email);
       setTimeout(() => setResendSuccess(null), 4000);
-    } catch {
-      alert("Failed to resend invite");
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to resend invitation email.");
     }
   };
 
   // Handle Toggle Cell Status
   const handleToggleCell = async (cellId: number) => {
+    setActionError(null);
     try {
       await toggleCellMutation.mutateAsync(cellId);
       refetchCells();
-    } catch {
-      alert("Failed to toggle cell status");
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to update cell status.");
     }
   };
 
@@ -130,7 +184,7 @@ export const StaffAndCellsPage: React.FC = () => {
               </h1>
               <p className="text-xs sm:text-sm text-slate-500">
                 {activeTab === "cells"
-                  ? "Five engagement cells bring different alumni expertise into campus life."
+                  ? "Engagement cells organize alumni expertise across college initiatives."
                   : "Manage college staff accounts, permissions and cell assignments."}
               </p>
             </div>
@@ -180,6 +234,36 @@ export const StaffAndCellsPage: React.FC = () => {
             <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs sm:text-sm flex items-center gap-2 animate-in fade-in">
               <Mail className="h-4 w-4 text-blue-600 shrink-0" />
               <span>Invitation email successfully resent to {resendSuccess}</span>
+            </div>
+          )}
+
+          {assignmentSuccess && (
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm flex items-center justify-between animate-in fade-in">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>{assignmentSuccess}</span>
+              </div>
+              <button
+                onClick={() => setAssignmentSuccess(null)}
+                className="text-xs text-emerald-600 hover:text-emerald-900 font-semibold"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {actionError && (
+            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-center justify-between animate-in fade-in">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                <span>{actionError}</span>
+              </div>
+              <button
+                onClick={() => setActionError(null)}
+                className="text-xs text-rose-600 hover:text-rose-900 font-semibold"
+              >
+                Dismiss
+              </button>
             </div>
           )}
 
@@ -236,16 +320,17 @@ export const StaffAndCellsPage: React.FC = () => {
                       <thead className="bg-slate-50 text-slate-500 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100">
                         <tr>
                           <th className="px-6 py-3.5">Cell</th>
-                          <th className="px-6 py-3.5">Coordinator</th>
+                          <th className="px-6 py-3.5">Coordinators</th>
                           <th className="px-6 py-3.5">Focus</th>
                           <th className="px-6 py-3.5 text-center">Upcoming</th>
                           <th className="px-6 py-3.5 text-center">Approved records</th>
-                          <th className="px-6 py-3.5 text-right">Status</th>
+                          <th className="px-6 py-3.5 text-center">Status</th>
+                          <th className="px-6 py-3.5 text-right">Assignment</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {cellsData?.map((cell) => {
-                          const primaryCoordinator = cell.coordinators[0];
+                          const coordinatorNames = cell.coordinators.map((c) => c.fullName);
                           return (
                             <tr
                               key={cell.cellId}
@@ -255,8 +340,8 @@ export const StaffAndCellsPage: React.FC = () => {
                                 {cell.name.replace(" Cell", "")}
                               </td>
                               <td className="px-6 py-4 text-slate-600">
-                                {primaryCoordinator ? (
-                                  <span>{primaryCoordinator.fullName}</span>
+                                {coordinatorNames.length > 0 ? (
+                                  <span>{coordinatorNames.join(", ")}</span>
                                 ) : (
                                   <span className="text-amber-600 italic font-normal">
                                     Awaiting assignment
@@ -270,7 +355,7 @@ export const StaffAndCellsPage: React.FC = () => {
                               <td className="px-6 py-4 text-center font-medium text-slate-900">
                                 {cell.approvedRecordsCount}
                               </td>
-                              <td className="px-6 py-4 text-right">
+                              <td className="px-6 py-4 text-center">
                                 <button
                                   onClick={() => handleToggleCell(cell.cellId)}
                                   title="Click to toggle status"
@@ -288,6 +373,21 @@ export const StaffAndCellsPage: React.FC = () => {
                                   <span>{cell.isActive ? "Active" : "Inactive"}</span>
                                 </button>
                               </td>
+                              <td className="px-6 py-4 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openAssignModal({
+                                      cellId: cell.cellId,
+                                      userId: cell.coordinators[0]?.userId,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#5D5FEF] hover:text-[#4B4DDB] transition-colors"
+                                >
+                                  <UserCog className="h-3.5 w-3.5" />
+                                  <span>{coordinatorNames.length > 0 ? "Reassign" : "Assign"}</span>
+                                </button>
+                              </td>
                             </tr>
                           );
                         })}
@@ -296,9 +396,11 @@ export const StaffAndCellsPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="p-4 bg-slate-50/50 border-t border-slate-100 text-[11px] text-slate-400">
-                  Approved records shown for Jul–Sep 2026. Nikhil Apte's staff invitation is
-                  awaiting activation.
+                <div className="p-4 bg-slate-50/50 border-t border-slate-100 text-[11px] text-slate-500">
+                  {activeCellsCount} of {totalCellsCount} engagement cells active ·{" "}
+                  {unassignedCells.length === 0
+                    ? "All cells have assigned coordinators."
+                    : `${unassignedCells.length} cell${unassignedCells.length === 1 ? "" : "s"} awaiting coordinator assignment.`}
                 </div>
               </div>
 
@@ -306,20 +408,40 @@ export const StaffAndCellsPage: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Left Card: Coordinator assignments */}
                 <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <h3 className="text-base font-bold text-slate-900">Coordinator assignments</h3>
-                    <p className="text-xs font-semibold text-slate-600">Technical cell</p>
-                    <p className="text-xs text-slate-500">
-                      Prof. Meera Kulkarni · meera.kulkarni@imcc.mespune.in
-                    </p>
+                    {unassignedCells.length > 0 ? (
+                      <>
+                        <p className="text-xs font-semibold text-amber-700">
+                          {unassignedCells.length} cell
+                          {unassignedCells.length === 1 ? "" : "s"} without a coordinator
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {unassignedCells.map((c) => c.name).join(", ")}
+                        </p>
+                      </>
+                    ) : cellsData && cellsData.length > 0 ? (
+                      <>
+                        <p className="text-xs font-semibold text-slate-600">{cellsData[0].name}</p>
+                        <p className="text-xs text-slate-500">
+                          {cellsData[0].coordinators[0]
+                            ? `${cellsData[0].coordinators[0].fullName} · ${cellsData[0].coordinators[0].email}`
+                            : "No coordinator assigned yet."}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs text-slate-500">No college cells configured yet.</p>
+                    )}
                   </div>
 
                   <div>
                     <button
-                      onClick={() => navigate("/admin/staff/invite")}
-                      className="px-3.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                      type="button"
+                      onClick={() => openAssignModal({ cellId: unassignedCells[0]?.cellId })}
+                      disabled={totalCellsCount === 0 || eligibleCoordinators.length === 0}
+                      className="px-3.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
                     >
-                      Edit assignment
+                      Transfer / Assign coordinator
                     </button>
                   </div>
 
@@ -394,11 +516,11 @@ export const StaffAndCellsPage: React.FC = () => {
                   className="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#5D5FEF]/20 focus:border-[#5D5FEF] text-slate-700"
                 >
                   <option value="ALL">Cell · All</option>
-                  <option value="Technical">Cell · Technical</option>
-                  <option value="Placement">Cell · Placement</option>
-                  <option value="Cultural">Cell · Cultural</option>
-                  <option value="Sports">Cell · Sports</option>
-                  <option value="Entrepreneurship">Cell · Entrepreneurship</option>
+                  {cellsData?.map((cell) => (
+                    <option key={cell.cellId} value={String(cell.cellId)}>
+                      Cell · {cell.name.replace(" Cell", "")}
+                    </option>
+                  ))}
                   <option value="UNASSIGNED">Cell · Unassigned</option>
                 </select>
 
@@ -508,12 +630,26 @@ export const StaffAndCellsPage: React.FC = () => {
                                     Reactivate
                                   </button>
                                 ) : (
-                                  <button
-                                    onClick={() => setDeactivatingStaff(staff)}
-                                    className="text-xs font-semibold text-slate-600 hover:text-rose-600 transition-colors"
-                                  >
-                                    Edit / Deactivate
-                                  </button>
+                                  <div className="inline-flex items-center gap-3">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openAssignModal({
+                                          cellId: staff.assignedCellId ?? undefined,
+                                          userId: staff.userId,
+                                        })
+                                      }
+                                      className="text-xs font-semibold text-[#5D5FEF] hover:text-[#4B4DDB] transition-colors"
+                                    >
+                                      Transfer cell
+                                    </button>
+                                    <button
+                                      onClick={() => setDeactivatingStaff(staff)}
+                                      className="text-xs font-semibold text-slate-600 hover:text-rose-600 transition-colors"
+                                    >
+                                      Deactivate
+                                    </button>
+                                  </div>
                                 )}
                               </td>
                             </tr>
@@ -526,9 +662,9 @@ export const StaffAndCellsPage: React.FC = () => {
 
                 <div className="p-4 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                   <span>
-                    Showing 1–{staffData?.length || 0} of {totalStaffCount} staff accounts
+                    Showing {staffData?.length ? 1 : 0}–{staffData?.length || 0} of{" "}
+                    {totalStaffCount} staff accounts
                   </span>
-                  <span className="text-slate-400">Next page</span>
                 </div>
               </div>
 
@@ -541,11 +677,14 @@ export const StaffAndCellsPage: React.FC = () => {
                       Deactivate staff · confirmation
                     </h3>
                     <p className="text-xs font-semibold text-slate-700">
-                      {deactivatingStaff ? deactivatingStaff.fullName : "Prof. Vinay Kulkarni"}
+                      {deactivatingStaff
+                        ? deactivatingStaff.fullName
+                        : "Select a coordinator row above"}
                     </p>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      Deactivate this account? Sign-in access will be removed immediately.
-                      Historical activities and audit records remain intact.
+                      {deactivatingStaff
+                        ? "Deactivate this account? Sign-in access will be removed immediately. Historical activities and audit records remain intact."
+                        : "Click Deactivate on any active coordinator account above to revoke sign-in access while preserving historical audit trails."}
                     </p>
                   </div>
 
@@ -582,10 +721,115 @@ export const StaffAndCellsPage: React.FC = () => {
                     <h4 className="text-xs font-bold text-[#5D5FEF]">Least-privilege access</h4>
                     <p className="text-[11px] text-slate-600 leading-relaxed">
                       Coordinators can access only their assigned cell. Admins manage college-wide
-                      verification, approvals and reporting.
+                      verification, cell governance and reporting.
                     </p>
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Assign / Transfer Coordinator Modal */}
+          {isAssignModalOpen && (
+            <div
+              className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+              onClick={() => setIsAssignModalOpen(false)}
+            >
+              <div
+                className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 animate-in fade-in zoom-in-95"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Assign / Transfer Coordinator
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Each coordinator manages one primary cell at a time.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsAssignModalOpen(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {assignModalError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{assignModalError}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleAssignCoordinator} className="space-y-4">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="assign-cell-select"
+                      className="text-xs font-semibold text-slate-700"
+                    >
+                      Target Engagement Cell
+                    </label>
+                    <select
+                      id="assign-cell-select"
+                      value={assignCellId}
+                      onChange={(e) => setAssignCellId(Number(e.target.value))}
+                      className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#5D5FEF]/20 focus:border-[#5D5FEF] text-slate-800"
+                    >
+                      {cellsData?.map((cell) => (
+                        <option key={cell.cellId} value={cell.cellId}>
+                          {cell.name} ({cell.coordinators.length} assigned)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="assign-coordinator-select"
+                      className="text-xs font-semibold text-slate-700"
+                    >
+                      Faculty Coordinator
+                    </label>
+                    <select
+                      id="assign-coordinator-select"
+                      value={assignUserId}
+                      onChange={(e) => setAssignUserId(Number(e.target.value))}
+                      className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#5D5FEF]/20 focus:border-[#5D5FEF] text-slate-800"
+                    >
+                      {eligibleCoordinators.length === 0 ? (
+                        <option value={0}>No eligible coordinators available</option>
+                      ) : (
+                        eligibleCoordinators.map((coord) => (
+                          <option key={coord.userId} value={coord.userId}>
+                            {coord.fullName} — {coord.assignedCellName || "Unassigned"}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setIsAssignModalOpen(false)}
+                      className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={
+                        assignCoordinatorMutation.isPending || eligibleCoordinators.length === 0
+                      }
+                      className="px-4 py-2 rounded-lg bg-[#5D5FEF] text-white text-xs font-semibold hover:bg-[#4B4DDB] transition-colors disabled:opacity-50"
+                    >
+                      {assignCoordinatorMutation.isPending ? "Saving..." : "Confirm assignment"}
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           )}
