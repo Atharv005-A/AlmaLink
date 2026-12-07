@@ -391,18 +391,9 @@ export const VerificationQueuePage: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50/50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      <th className="py-3 px-5">Alumnus</th>
-                      <th className="py-3 px-5">Program / batch</th>
-                      <th className="py-3 px-5">Enrollment</th>
-                      <th className="py-3 px-5">Submitted</th>
-                      <th className="py-3 px-5">Status</th>
-                      <th className="py-3 px-5 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm">
+                <>
+                  {/* Mobile Card List */}
+                  <div className="md:hidden divide-y divide-slate-100">
                     {requests.map((item) => {
                       const submittedFormatted = new Date(item.submittedAt).toLocaleDateString(
                         "en-IN",
@@ -414,14 +405,13 @@ export const VerificationQueuePage: React.FC = () => {
                       );
 
                       return (
-                        <tr
+                        <div
                           key={item.alumniId}
-                          className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
                           onClick={() => navigate(`/admin/verifications/${item.alumniId}`)}
+                          className="p-4 space-y-3 hover:bg-slate-50/80 transition-colors cursor-pointer"
                         >
-                          {/* Alumnus info */}
-                          <td className="py-3.5 px-5">
-                            <div className="flex items-center gap-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
                               <div className="h-9 w-9 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
                                 {item.fullName
                                   .split(" ")
@@ -430,51 +420,158 @@ export const VerificationQueuePage: React.FC = () => {
                                   .slice(0, 2)
                                   .toUpperCase()}
                               </div>
-                              <div>
-                                <p className="font-semibold text-slate-900 group-hover:text-brand-iris transition-colors">
+                              <div className="min-w-0">
+                                <p className="font-semibold text-sm text-slate-900 truncate">
                                   {item.fullName}
                                 </p>
-                                <p className="text-xs text-slate-500">{item.email}</p>
+                                <p className="text-xs text-slate-500 truncate">{item.email}</p>
                               </div>
                             </div>
-                          </td>
-
-                          {/* Program / batch */}
-                          <td className="py-3.5 px-5 text-slate-700 font-medium">
-                            {item.program} · {item.graduationYear}
-                          </td>
-
-                          {/* Enrollment */}
-                          <td className="py-3.5 px-5 font-mono text-xs text-slate-600 font-semibold">
-                            {item.enrollmentNo}
-                          </td>
-
-                          {/* Submitted */}
-                          <td className="py-3.5 px-5 text-xs text-slate-500">
-                            {submittedFormatted}
-                          </td>
-
-                          {/* Status */}
-                          <td className="py-3.5 px-5">
                             {renderStatusBadge(item.verificationStatus)}
-                          </td>
+                          </div>
 
-                          {/* Action Link */}
-                          <td className="py-3.5 px-5 text-right">
+                          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 text-xs">
+                            <div>
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                                Program / batch
+                              </span>
+                              <span className="font-medium text-slate-700">
+                                {item.program} · {item.graduationYear}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                                Enrollment
+                              </span>
+                              <span className="font-mono font-semibold text-slate-700">
+                                {item.enrollmentNo}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between pt-1">
+                            <span className="text-xs text-slate-500">
+                              Submitted {submittedFormatted}
+                            </span>
                             <Link
                               to={`/admin/verifications/${item.alumniId}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-iris hover:text-brand-iris/80 transition-colors"
+                              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-brand-iris/10 text-xs font-semibold text-brand-iris hover:bg-brand-iris/20 transition-colors"
                             >
                               <span>Review profile</span>
                               <ArrowRight className="h-3.5 w-3.5" />
                             </Link>
-                          </td>
-                        </tr>
+                          </div>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </div>
+
+                  {/* Desktop Data Table */}
+                  <div
+                    className="hidden md:block overflow-x-auto"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Alumni verification queue table"
+                  >
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50/50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          <th scope="col" className="py-3 px-5">
+                            Alumnus
+                          </th>
+                          <th scope="col" className="py-3 px-5">
+                            Program / batch
+                          </th>
+                          <th scope="col" className="py-3 px-5">
+                            Enrollment
+                          </th>
+                          <th scope="col" className="py-3 px-5">
+                            Submitted
+                          </th>
+                          <th scope="col" className="py-3 px-5">
+                            Status
+                          </th>
+                          <th scope="col" className="py-3 px-5 text-right">
+                            Action
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-sm">
+                        {requests.map((item) => {
+                          const submittedFormatted = new Date(item.submittedAt).toLocaleDateString(
+                            "en-IN",
+                            {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            }
+                          );
+
+                          return (
+                            <tr
+                              key={item.alumniId}
+                              className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
+                              onClick={() => navigate(`/admin/verifications/${item.alumniId}`)}
+                            >
+                              {/* Alumnus info */}
+                              <td className="py-3.5 px-5">
+                                <div className="flex items-center gap-3">
+                                  <div className="h-9 w-9 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
+                                    {item.fullName
+                                      .split(" ")
+                                      .map((n) => n[0])
+                                      .join("")
+                                      .slice(0, 2)
+                                      .toUpperCase()}
+                                  </div>
+                                  <div>
+                                    <p className="font-semibold text-slate-900 group-hover:text-brand-iris transition-colors">
+                                      {item.fullName}
+                                    </p>
+                                    <p className="text-xs text-slate-500">{item.email}</p>
+                                  </div>
+                                </div>
+                              </td>
+
+                              {/* Program / batch */}
+                              <td className="py-3.5 px-5 text-slate-700 font-medium">
+                                {item.program} · {item.graduationYear}
+                              </td>
+
+                              {/* Enrollment */}
+                              <td className="py-3.5 px-5 font-mono text-xs text-slate-600 font-semibold">
+                                {item.enrollmentNo}
+                              </td>
+
+                              {/* Submitted */}
+                              <td className="py-3.5 px-5 text-xs text-slate-500">
+                                {submittedFormatted}
+                              </td>
+
+                              {/* Status */}
+                              <td className="py-3.5 px-5">
+                                {renderStatusBadge(item.verificationStatus)}
+                              </td>
+
+                              {/* Action Link */}
+                              <td className="py-3.5 px-5 text-right">
+                                <Link
+                                  to={`/admin/verifications/${item.alumniId}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-iris hover:text-brand-iris/80 transition-colors"
+                                >
+                                  <span>Review profile</span>
+                                  <ArrowRight className="h-3.5 w-3.5" />
+                                </Link>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
 
