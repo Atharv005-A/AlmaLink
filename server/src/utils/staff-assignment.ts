@@ -59,3 +59,63 @@ export function buildAssignmentAuditDetails(
   }
   return `Assigned ${coordinatorName} to ${nextCellName}`;
 }
+
+export interface InvitedDeleteValidationTarget {
+  userId: number;
+  fullName: string;
+  email: string;
+  status: string;
+  role: { name: string };
+  _count: {
+    headedCells: number;
+    createdActivities: number;
+    sentInvitations: number;
+    verifiedParticipations: number;
+    verifiedAlumni: number;
+    updatedScoringPolicies: number;
+    awardNominations: number;
+    awardVotes: number;
+    auditLogs: number;
+  };
+}
+
+/**
+ * Ensures only unaccepted staff invitations with zero historical records can be hard-deleted.
+ */
+export function validateInvitedStaffDeletion(
+  targetUser: InvitedDeleteValidationTarget | null,
+  actorId?: number
+): AssignmentValidationResult {
+  if (!targetUser) {
+    return { ok: false, statusCode: 404, message: "Staff member not found." };
+  }
+  if (actorId && targetUser.userId === actorId) {
+    return { ok: false, statusCode: 400, message: "You cannot delete your own account." };
+  }
+  if (
+    ![Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN].includes(
+      targetUser.role.name as Role
+    )
+  ) {
+    return { ok: false, statusCode: 400, message: "Target user is not a staff invitation." };
+  }
+  if (targetUser.status !== "INVITED") {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: "Only pending staff invitations that have not been accepted can be deleted.",
+    };
+  }
+
+  const historyCount = Object.values(targetUser._count).reduce((sum, count) => sum + count, 0);
+  if (historyCount > 0) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message:
+        "This account has existing activity or audit history and cannot be deleted. Deactivate it instead.",
+    };
+  }
+
+  return { ok: true };
+}

@@ -1,6 +1,16 @@
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, Search, CheckCircle2, Mail, Loader2, UserCog, AlertCircle, X } from "lucide-react";
+import {
+  Plus,
+  Search,
+  CheckCircle2,
+  Mail,
+  Loader2,
+  UserCog,
+  AlertCircle,
+  X,
+  Trash2,
+} from "lucide-react";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import {
@@ -10,6 +20,7 @@ import {
   useAssignCoordinator,
   useUpdateStaffStatus,
   useResendInvite,
+  useDeleteInvitedStaff,
   StaffItem,
 } from "@/api/staff-cells.api";
 
@@ -26,7 +37,9 @@ export const StaffAndCellsPage: React.FC = () => {
 
   // Selected staff / modal states
   const [deactivatingStaff, setDeactivatingStaff] = useState<StaffItem | null>(null);
+  const [deletingInvitedStaff, setDeletingInvitedStaff] = useState<StaffItem | null>(null);
   const [deactivatedSuccess, setDeactivatedSuccess] = useState<string | null>(null);
+  const [deleteSuccess, setDeleteSuccess] = useState<string | null>(null);
   const [resendSuccess, setResendSuccess] = useState<string | null>(null);
   const [assignmentSuccess, setAssignmentSuccess] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -54,6 +67,7 @@ export const StaffAndCellsPage: React.FC = () => {
 
   const updateStaffStatusMutation = useUpdateStaffStatus();
   const resendInviteMutation = useResendInvite();
+  const deleteInvitedStaffMutation = useDeleteInvitedStaff();
   const toggleCellMutation = useToggleCell();
   const assignCoordinatorMutation = useAssignCoordinator();
 
@@ -159,6 +173,24 @@ export const StaffAndCellsPage: React.FC = () => {
     }
   };
 
+  // Handle Delete Pending Staff Invitation
+  const handleConfirmDeleteInvite = async () => {
+    if (!deletingInvitedStaff) return;
+    setActionError(null);
+    try {
+      await deleteInvitedStaffMutation.mutateAsync(deletingInvitedStaff.userId);
+      setDeleteSuccess(`${deletingInvitedStaff.fullName} (${deletingInvitedStaff.email})`);
+      setDeletingInvitedStaff(null);
+      refetchStaff();
+      refetchCells();
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to delete pending staff invitation."
+      );
+      setDeletingInvitedStaff(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex">
       {/* 1. Desktop Persistent Left Sidebar */}
@@ -245,6 +277,24 @@ export const StaffAndCellsPage: React.FC = () => {
               </div>
               <button
                 onClick={() => setAssignmentSuccess(null)}
+                className="text-xs text-emerald-600 hover:text-emerald-900 font-semibold"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {deleteSuccess && (
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm flex items-center justify-between animate-in fade-in">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>
+                  <strong>Pending invitation deleted:</strong> {deleteSuccess} was removed before
+                  activation.
+                </span>
+              </div>
+              <button
+                onClick={() => setDeleteSuccess(null)}
                 className="text-xs text-emerald-600 hover:text-emerald-900 font-semibold"
               >
                 Dismiss
@@ -608,19 +658,31 @@ export const StaffAndCellsPage: React.FC = () => {
                                 </span>
                               </td>
                               <td className="px-6 py-4 text-right">
-                                {isCollegeAdmin ? (
+                                {isInvited ? (
+                                  <div className="inline-flex items-center gap-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleResendInvite(staff)}
+                                      disabled={resendInviteMutation.isPending}
+                                      className="text-xs font-semibold text-[#5D5FEF] hover:text-[#4B4DDB] transition-colors disabled:opacity-50"
+                                    >
+                                      Resend invite
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setDeletingInvitedStaff(staff)}
+                                      className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      <span>Delete</span>
+                                    </button>
+                                  </div>
+                                ) : isCollegeAdmin ? (
                                   <button
                                     onClick={() => setPermissionsModalStaff(staff)}
                                     className="text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
                                   >
                                     View permissions
-                                  </button>
-                                ) : isInvited ? (
-                                  <button
-                                    onClick={() => handleResendInvite(staff)}
-                                    className="text-xs font-semibold text-[#5D5FEF] hover:text-[#4B4DDB] transition-colors"
-                                  >
-                                    Resend invite
                                   </button>
                                 ) : isInactive ? (
                                   <button
@@ -830,6 +892,67 @@ export const StaffAndCellsPage: React.FC = () => {
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          )}
+
+          {/* Delete Pending Invitation Confirmation Modal */}
+          {deletingInvitedStaff && (
+            <div
+              className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+              onClick={() => setDeletingInvitedStaff(null)}
+            >
+              <div
+                className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 animate-in fade-in zoom-in-95"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-2 text-rose-600">
+                    <Trash2 className="h-4 w-4" />
+                    <h3 className="text-base font-bold text-slate-900">
+                      Delete pending invitation
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDeletingInvitedStaff(null)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-2 text-xs text-slate-600 leading-relaxed">
+                  <p>
+                    Remove the unaccepted invitation for{" "}
+                    <strong className="text-slate-900">{deletingInvitedStaff.fullName}</strong> (
+                    <span className="font-mono text-slate-700">{deletingInvitedStaff.email}</span>
+                    )?
+                  </p>
+                  <p className="text-slate-500">
+                    Their pending cell assignment ({deletingInvitedStaff.assignedCellName}) and
+                    unactivated account record will be deleted permanently. Their onboarding link
+                    will stop working.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setDeletingInvitedStaff(null)}
+                    className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmDeleteInvite}
+                    disabled={deleteInvitedStaffMutation.isPending}
+                    className="px-4 py-2 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-colors disabled:opacity-50"
+                  >
+                    {deleteInvitedStaffMutation.isPending ? "Deleting..." : "Delete invitation"}
+                  </button>
+                </div>
               </div>
             </div>
           )}

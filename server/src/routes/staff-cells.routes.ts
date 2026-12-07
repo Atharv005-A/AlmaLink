@@ -20,5 +20,6 @@ router.get("/staff", StaffCellsController.getStaff);
 router.post("/staff/invite", StaffCellsController.inviteStaff);
 router.patch("/staff/:id/status", StaffCellsController.updateStaffStatus);
 router.post("/staff/:id/resend", StaffCellsController.resendInvitation);
+router.delete("/staff/:id", StaffCellsController.deleteInvitedStaff);
 
 export default router;
