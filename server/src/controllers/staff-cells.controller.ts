@@ -5,6 +5,11 @@ import { EmailService } from "../services/email.service.js";
 import { AuthService } from "../services/auth.service.js";
 import { NotificationService } from "../services/notification.service.js";
 import {
+  buildAssignmentAuditDetails,
+  validateCoordinatorAssignment,
+  validateInvitedStaffDeletion,
+} from "../utils/staff-assignment.js";
+import {
   Role,
   AuditAction,
   createCellSchema,
@@ -263,43 +268,81 @@ export class StaffCellsController {
 
       const { userId } = parsed.data;
 
-      // Enforce 1-coordinator-to-1-cell rule
-      await prisma.cellCoordinator.deleteMany({
-        where: { userId },
-      });
+      const [targetCell, targetUser] = await Promise.all([
+        prisma.cell.findUnique({
+          where: { cellId },
+          select: { cellId: true, name: true, isActive: true },
+        }),
+        prisma.user.findUnique({
+          where: { userId },
+          include: {
+            role: { select: { name: true } },
+            cellCoordinator: { include: { cell: { select: { name: true } } } },
+          },
+        }),
+      ]);
 
-      const assignment = await prisma.cellCoordinator.create({
-        data: { cellId, userId },
-        include: {
-          user: { select: { fullName: true, email: true } },
-          cell: { select: { name: true } },
-        },
-      });
+      const validation = validateCoordinatorAssignment(targetUser, targetCell);
+      if (!validation.ok) {
+        res.status(validation.statusCode).json({
+          status: "fail",
+          success: false,
+          message: validation.message,
+        });
+        return;
+      }
 
-      // Audit Log
+      const previousCellName = targetUser!.cellCoordinator?.cell?.name || null;
       const actorId = req.user?.userId;
-      if (actorId) {
-        await prisma.auditLog
-          .create({
+      const forwardedFor = (req.headers["x-forwarded-for"] as string | undefined)
+        ?.split(",")[0]
+        ?.trim();
+      const clientIp = (forwardedFor || req.ip || "127.0.0.1").slice(0, 45);
+
+      const assignment = await prisma.$transaction(async (tx) => {
+        // Enforce 1-cell-per-coordinator rule while preserving other coordinators in target cell
+        await tx.cellCoordinator.deleteMany({
+          where: { userId },
+        });
+
+        const created = await tx.cellCoordinator.create({
+          data: { cellId, userId },
+          include: {
+            user: { select: { fullName: true, email: true } },
+            cell: { select: { name: true } },
+          },
+        });
+
+        if (actorId) {
+          await tx.auditLog.create({
             data: {
               userId: actorId,
               action: AuditAction.COORDINATOR_ASSIGNED,
               entityType: "CELL_COORDINATOR",
               entityId: cellId,
-              details: `Assigned ${assignment.user.fullName} to ${assignment.cell.name}`,
-              ipAddress: req.ip || "127.0.0.1",
+              details: buildAssignmentAuditDetails(
+                created.user.fullName,
+                previousCellName,
+                created.cell.name
+              ),
+              ipAddress: clientIp,
             },
-          })
-          .catch(() => {});
-      }
+          });
+        }
 
-      await NotificationService.createNotification({
-        userId,
-        title: "Cell Assignment Updated",
-        message: `You have been assigned as coordinator for ${assignment.cell.name}.`,
-        type: "INFO",
-        link: "/coordinator/dashboard",
-      }).catch(() => {});
+        await NotificationService.createNotification(
+          {
+            userId,
+            title: "Cell Assignment Updated",
+            message: `You have been assigned as coordinator for ${created.cell.name}.`,
+            type: "INFO",
+            link: "/coordinator/dashboard",
+          },
+          tx
+        );
+
+        return created;
+      });
 
       res.status(200).json({
         status: "success",
@@ -669,6 +712,91 @@ export class StaffCellsController {
       res
         .status(500)
         .json({ status: "error", success: false, message: "Failed to resend invitation email" });
+    }
+  }
+
+  /**
+   * DELETE /api/staff-cells/staff/:id
+   * Deletes an unaccepted (INVITED) staff invitation record
+   */
+  static async deleteInvitedStaff(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = parseInt(req.params.id, 10);
+      if (!Number.isInteger(userId) || userId <= 0) {
+        res.status(400).json({ status: "fail", success: false, message: "Invalid staff ID" });
+        return;
+      }
+
+      const actorId = req.user?.userId;
+      const targetUser = await prisma.user.findUnique({
+        where: { userId },
+        include: {
+          role: { select: { name: true } },
+          cellCoordinator: { include: { cell: { select: { name: true } } } },
+          _count: {
+            select: {
+              headedCells: true,
+              createdActivities: true,
+              sentInvitations: true,
+              verifiedParticipations: true,
+              verifiedAlumni: true,
+              updatedScoringPolicies: true,
+              awardNominations: true,
+              awardVotes: true,
+              auditLogs: true,
+            },
+          },
+        },
+      });
+
+      const validation = validateInvitedStaffDeletion(targetUser, actorId);
+      if (!validation.ok) {
+        res.status(validation.statusCode).json({
+          status: "fail",
+          success: false,
+          message: validation.message,
+        });
+        return;
+      }
+
+      const forwardedFor = (req.headers["x-forwarded-for"] as string | undefined)
+        ?.split(",")[0]
+        ?.trim();
+      const clientIp = (forwardedFor || req.ip || "127.0.0.1").slice(0, 45);
+      const cellLabel = targetUser!.cellCoordinator?.cell?.name
+        ? ` (${targetUser!.cellCoordinator.cell.name})`
+        : "";
+
+      await prisma.$transaction(async (tx) => {
+        await tx.user.delete({ where: { userId } });
+
+        if (actorId) {
+          await tx.auditLog.create({
+            data: {
+              userId: actorId,
+              action: AuditAction.ROLE_CHANGED,
+              entityType: "USER",
+              entityId: userId,
+              details: `Deleted unaccepted staff invitation for ${targetUser!.fullName} (${targetUser!.email})${cellLabel}`,
+              ipAddress: clientIp,
+            },
+          });
+        }
+      });
+
+      res.status(200).json({
+        status: "success",
+        success: true,
+        message: "Pending staff invitation deleted cleanly.",
+        data: { userId },
+      });
+    } catch (error) {
+      console.error("[DELETE INVITED STAFF ERROR]:", error);
+      res.status(500).json({
+        status: "error",
+        success: false,
+        message: "Failed to delete pending staff invitation",
+      });
     }
   }
 }

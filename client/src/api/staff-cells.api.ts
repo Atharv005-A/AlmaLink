@@ -77,6 +77,10 @@ export const staffCellsApi = {
     }>(`/staff-cells/staff/${userId}/resend`);
     return res.data.data;
   },
+
+  deleteInvitedStaff: async (userId: number): Promise<void> => {
+    await apiClient.delete(`/staff-cells/staff/${userId}`);
+  },
 };
 
 // ==========================================
@@ -165,5 +169,16 @@ export const useUpdateStaffStatus = () => {
 export const useResendInvite = () => {
   return useMutation({
     mutationFn: (userId: number) => staffCellsApi.resendInvite(userId),
+  });
+};
+
+export const useDeleteInvitedStaff = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: number) => staffCellsApi.deleteInvitedStaff(userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["staff"] });
+      queryClient.invalidateQueries({ queryKey: ["cells"] });
+    },
   });
 };

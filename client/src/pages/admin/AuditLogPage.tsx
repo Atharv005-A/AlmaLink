@@ -318,115 +318,184 @@ export const AuditLogPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Tabular Ledger */}
+          {/* Audit Ledger Cards (Mobile) + Table (Desktop) */}
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    <th className="py-3 px-4">Timestamp (IST)</th>
-                    <th className="py-3 px-4">Actor</th>
-                    <th className="py-3 px-4">Action</th>
-                    <th className="py-3 px-4">Target Entity</th>
-                    <th className="py-3 px-4">Details</th>
-                    <th className="py-3 px-4">IP Address</th>
-                    <th className="py-3 px-4 text-right">Payload</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
-                  {isLoading ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-slate-400">
-                        <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-[#5D5FEF]" />
-                        <span>Loading audit records...</span>
-                      </td>
-                    </tr>
-                  ) : logs.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center">
-                        <Shield className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-                        <p className="text-sm font-semibold text-slate-800">
-                          No audit logs matched your query
-                        </p>
-                        <p className="text-xs text-slate-400 mt-1">
-                          Try adjusting your action filter or search keywords.
-                        </p>
-                      </td>
-                    </tr>
-                  ) : (
-                    logs.map((log) => (
-                      <tr key={log.logId} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="py-3.5 px-4 font-mono text-slate-600 whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
-                            <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                            <span>{formatTimestamp(log.createdAt)}</span>
-                          </div>
-                        </td>
+            {isLoading ? (
+              <div className="py-12 text-center text-slate-400 text-xs">
+                <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-[#5D5FEF]" />
+                <span>Loading audit records...</span>
+              </div>
+            ) : logs.length === 0 ? (
+              <div className="py-12 text-center px-4">
+                <Shield className="h-10 w-10 text-slate-300 mx-auto mb-2" />
+                <p className="text-sm font-semibold text-slate-800">
+                  No audit logs matched your query
+                </p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Try adjusting your action filter or search keywords.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Mobile Card List */}
+                <div className="md:hidden divide-y divide-slate-100 text-xs">
+                  {logs.map((log) => (
+                    <div key={log.logId} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        {getActionBadge(log.action)}
+                        <span className="font-mono text-[11px] text-slate-500 inline-flex items-center gap-1 shrink-0">
+                          <Clock className="h-3 w-3 text-slate-400" />
+                          <span>{formatTimestamp(log.createdAt)}</span>
+                        </span>
+                      </div>
 
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <div className="h-7 w-7 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-700">
-                              {log.actorName
-                                ? log.actorName
-                                    .split(" ")
-                                    .map((n: string) => n[0])
-                                    .slice(0, 2)
-                                    .join("")
-                                : "SY"}
-                            </div>
-                            <div>
-                              <p className="font-semibold text-slate-900">{log.actorName}</p>
-                              {log.actorEmail && (
-                                <p className="text-[11px] text-slate-400">{log.actorEmail}</p>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          {getActionBadge(log.action)}
-                        </td>
-
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                            {log.entityType} #{log.entityId}
-                          </span>
-                        </td>
-
-                        <td className="py-3.5 px-4 max-w-xs truncate text-slate-600">
-                          {log.details ? (
-                            <span title={log.details}>{log.details}</span>
-                          ) : (
-                            <span className="text-slate-400 italic">None</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900 truncate">{log.actorName}</p>
+                          {log.actorEmail && (
+                            <p className="text-[11px] text-slate-400 truncate">{log.actorEmail}</p>
                           )}
-                        </td>
+                        </div>
+                        <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                          {log.entityType} #{log.entityId}
+                        </span>
+                      </div>
 
-                        <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
-                          <div className="flex items-center gap-1">
-                            <Globe className="h-3 w-3 text-slate-400 shrink-0" />
-                            <span>{log.ipAddress || "127.0.0.1"}</span>
-                          </div>
-                        </td>
+                      {log.details && (
+                        <p className="text-slate-600 bg-slate-50 rounded-lg p-2.5 line-clamp-2">
+                          {log.details}
+                        </p>
+                      )}
 
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          {log.details ? (
-                            <button
-                              onClick={() => setInspectLog(log)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-[#5D5FEF] transition-colors shadow-2xs"
-                            >
-                              <FileCode className="h-3 w-3" />
-                              <span>Inspect</span>
-                            </button>
-                          ) : (
-                            <span className="text-slate-300 text-xs">—</span>
-                          )}
-                        </td>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="font-mono text-[11px] text-slate-500 inline-flex items-center gap-1">
+                          <Globe className="h-3 w-3 text-slate-400" />
+                          <span>{log.ipAddress || "127.0.0.1"}</span>
+                        </span>
+
+                        {log.details ? (
+                          <button
+                            type="button"
+                            onClick={() => setInspectLog(log)}
+                            className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-[#5D5FEF] transition-colors shadow-2xs"
+                          >
+                            <FileCode className="h-3.5 w-3.5" />
+                            <span>Inspect</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div
+                  className="hidden md:block overflow-x-auto"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Security audit log table"
+                >
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        <th scope="col" className="py-3 px-4">
+                          Timestamp (IST)
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          Actor
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          Action
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          Target Entity
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          Details
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          IP Address
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-right">
+                          Payload
+                        </th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {logs.map((log) => (
+                        <tr key={log.logId} className="hover:bg-slate-50/50 transition-colors">
+                          <td className="py-3.5 px-4 font-mono text-slate-600 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                              <span>{formatTimestamp(log.createdAt)}</span>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <div className="h-7 w-7 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-700">
+                                {log.actorName
+                                  ? log.actorName
+                                      .split(" ")
+                                      .map((n: string) => n[0])
+                                      .slice(0, 2)
+                                      .join("")
+                                  : "SY"}
+                              </div>
+                              <div>
+                                <p className="font-semibold text-slate-900">{log.actorName}</p>
+                                {log.actorEmail && (
+                                  <p className="text-[11px] text-slate-400">{log.actorEmail}</p>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            {getActionBadge(log.action)}
+                          </td>
+
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                              {log.entityType} #{log.entityId}
+                            </span>
+                          </td>
+
+                          <td className="py-3.5 px-4 max-w-xs truncate text-slate-600">
+                            {log.details ? (
+                              <span title={log.details}>{log.details}</span>
+                            ) : (
+                              <span className="text-slate-400 italic">None</span>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                            <div className="flex items-center gap-1">
+                              <Globe className="h-3 w-3 text-slate-400 shrink-0" />
+                              <span>{log.ipAddress || "127.0.0.1"}</span>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            {log.details ? (
+                              <button
+                                onClick={() => setInspectLog(log)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-[#5D5FEF] transition-colors shadow-2xs"
+                              >
+                                <FileCode className="h-3 w-3" />
+                                <span>Inspect</span>
+                              </button>
+                            ) : (
+                              <span className="text-slate-300 text-xs">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
 
             {/* Pagination Controls */}
             <div className="p-4 border-t border-slate-100 flex items-center justify-between">

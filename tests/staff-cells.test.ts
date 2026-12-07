@@ -4,6 +4,12 @@ import {
   assignCoordinatorSchema,
   inviteStaffSchema,
 } from "../shared/src/schemas/cell.schema.js";
+import { Role } from "../shared/src/enums/roles.enum.js";
+import {
+  validateCoordinatorAssignment,
+  buildAssignmentAuditDetails,
+  validateInvitedStaffDeletion,
+} from "../server/src/utils/staff-assignment.js";
 
 function getCellFocusSummary(code: string, description?: string | null): string {
   if (code === "TECH") return "Workshops · Hackathons";
@@ -130,6 +136,207 @@ describe("Staff and Cells Management (Module 5)", () => {
 
     it("should map cell coordinator to Coordinator", () => {
       expect(getStaffDisplayRole("CELL_COORDINATOR")).toBe("Coordinator");
+    });
+  });
+
+  describe("Coordinator Assignment Validation & Handover Helpers", () => {
+    const activeCell = { cellId: 2, name: "Placement Cell", isActive: true };
+
+    it("rejects assignment when target cell or user is missing", () => {
+      expect(
+        validateCoordinatorAssignment(
+          {
+            userId: 3,
+            fullName: "Prof. Test",
+            status: "ACTIVE",
+            role: { name: Role.CELL_COORDINATOR },
+          },
+          null
+        )
+      ).toEqual({ ok: false, statusCode: 404, message: "Target cell not found." });
+
+      expect(validateCoordinatorAssignment(null, activeCell)).toEqual({
+        ok: false,
+        statusCode: 404,
+        message: "Staff user not found.",
+      });
+    });
+
+    it("rejects non-coordinator roles and inactive/archived accounts", () => {
+      expect(
+        validateCoordinatorAssignment(
+          { userId: 4, fullName: "Alumnus", status: "ACTIVE", role: { name: Role.ALUMNI } },
+          activeCell
+        )
+      ).toEqual({
+        ok: false,
+        statusCode: 400,
+        message: "Only Cell Coordinator accounts can be assigned to a specific cell.",
+      });
+
+      expect(
+        validateCoordinatorAssignment(
+          {
+            userId: 5,
+            fullName: "Retired Coordinator",
+            status: "INACTIVE",
+            role: { name: Role.CELL_COORDINATOR },
+          },
+          activeCell
+        )
+      ).toEqual({
+        ok: false,
+        statusCode: 400,
+        message: "Cannot assign an inactive or archived account. Reactivate the account first.",
+      });
+    });
+
+    it("allows active and invited coordinators and formats transfer audit strings", () => {
+      expect(
+        validateCoordinatorAssignment(
+          {
+            userId: 6,
+            fullName: "Invited Coordinator",
+            status: "INVITED",
+            role: { name: Role.CELL_COORDINATOR },
+          },
+          activeCell
+        )
+      ).toEqual({ ok: true });
+
+      expect(buildAssignmentAuditDetails("Prof. Test", "Technical Cell", "Placement Cell")).toBe(
+        "Transferred Prof. Test from Technical Cell to Placement Cell"
+      );
+      expect(buildAssignmentAuditDetails("Prof. Test", null, "Placement Cell")).toBe(
+        "Assigned Prof. Test to Placement Cell"
+      );
+    });
+  });
+
+  describe("Invited Staff Deletion Guard", () => {
+    const emptyCounts = {
+      headedCells: 0,
+      createdActivities: 0,
+      sentInvitations: 0,
+      verifiedParticipations: 0,
+      verifiedAlumni: 0,
+      updatedScoringPolicies: 0,
+      awardNominations: 0,
+      awardVotes: 0,
+      auditLogs: 0,
+    };
+
+    it("rejects missing users, self-deletion, and non-staff users", () => {
+      expect(validateInvitedStaffDeletion(null, 1)).toEqual({
+        ok: false,
+        statusCode: 404,
+        message: "Staff member not found.",
+      });
+
+      expect(
+        validateInvitedStaffDeletion(
+          {
+            userId: 1,
+            fullName: "Admin",
+            email: "admin@imcc.mespune.in",
+            status: "INVITED",
+            role: { name: Role.COLLEGE_ADMIN },
+            _count: emptyCounts,
+          },
+          1
+        )
+      ).toEqual({
+        ok: false,
+        statusCode: 400,
+        message: "You cannot delete your own account.",
+      });
+
+      expect(
+        validateInvitedStaffDeletion(
+          {
+            userId: 9,
+            fullName: "Alumnus",
+            email: "alum@test.com",
+            status: "INVITED",
+            role: { name: Role.ALUMNI },
+            _count: emptyCounts,
+          },
+          1
+        )
+      ).toEqual({
+        ok: false,
+        statusCode: 400,
+        message: "Target user is not a staff invitation.",
+      });
+    });
+
+    it("rejects active staff or invited accounts that already have historical links", () => {
+      expect(
+        validateInvitedStaffDeletion(
+          {
+            userId: 10,
+            fullName: "Active Staff",
+            email: "active@imcc.mespune.in",
+            status: "ACTIVE",
+            role: { name: Role.CELL_COORDINATOR },
+            _count: emptyCounts,
+          },
+          1
+        )
+      ).toEqual({
+        ok: false,
+        statusCode: 400,
+        message: "Only pending staff invitations that have not been accepted can be deleted.",
+      });
+
+      expect(
+        validateInvitedStaffDeletion(
+          {
+            userId: 11,
+            fullName: "Returning Staff",
+            email: "returning@imcc.mespune.in",
+            status: "INVITED",
+            role: { name: Role.CELL_COORDINATOR },
+            _count: { ...emptyCounts, createdActivities: 1 },
+          },
+          1
+        )
+      ).toEqual({
+        ok: false,
+        statusCode: 400,
+        message:
+          "This account has existing activity or audit history and cannot be deleted. Deactivate it instead.",
+      });
+    });
+
+    it("permits deleting clean unaccepted INVITED coordinators and admins", () => {
+      expect(
+        validateInvitedStaffDeletion(
+          {
+            userId: 12,
+            fullName: "Invited Coordinator",
+            email: "coord@imcc.mespune.in",
+            status: "INVITED",
+            role: { name: Role.CELL_COORDINATOR },
+            _count: emptyCounts,
+          },
+          1
+        )
+      ).toEqual({ ok: true });
+
+      expect(
+        validateInvitedStaffDeletion(
+          {
+            userId: 13,
+            fullName: "Invited Admin",
+            email: "admin2@imcc.mespune.in",
+            status: "INVITED",
+            role: { name: Role.COLLEGE_ADMIN },
+            _count: emptyCounts,
+          },
+          1
+        )
+      ).toEqual({ ok: true });
     });
   });
 });

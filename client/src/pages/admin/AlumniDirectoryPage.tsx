@@ -283,97 +283,189 @@ export const AlumniDirectoryPage: React.FC = () => {
                 <p className="text-xs text-slate-400 mt-1">Try adjusting your search or filters.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      <th className="py-3 px-4">Alumnus Name</th>
-                      <th className="py-3 px-4">Program & Batch</th>
-                      <th className="py-3 px-4">Current Role & Org</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-center">Score Points</th>
-                      <th className="py-3 px-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm">
-                    {alumniList.map((a) => (
-                      <tr key={a.alumniId} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-full bg-brand-iris/10 text-brand-iris font-bold text-xs flex items-center justify-center shrink-0">
-                              {a.fullName.slice(0, 2).toUpperCase()}
-                            </div>
-                            <div>
-                              <p className="font-semibold text-slate-900 leading-tight">
-                                {a.fullName}
-                              </p>
-                              <p className="text-xs text-slate-400 mt-0.5">{a.email}</p>
-                            </div>
+              <>
+                {/* Mobile Card List */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {alumniList.map((a) => (
+                    <div
+                      key={a.alumniId}
+                      className="p-4 space-y-3 hover:bg-slate-50/50 transition-colors"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-9 w-9 rounded-full bg-brand-iris/10 text-brand-iris font-bold text-xs flex items-center justify-center shrink-0">
+                            {a.fullName.slice(0, 2).toUpperCase()}
                           </div>
-                        </td>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm text-slate-900 truncate">
+                              {a.fullName}
+                            </p>
+                            <p className="text-xs text-slate-400 truncate">{a.email}</p>
+                          </div>
+                        </div>
 
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-1.5 text-slate-700 font-medium">
-                            <GraduationCap className="h-3.5 w-3.5 text-slate-400" />
+                        <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg text-xs shrink-0">
+                          {a.totalPoints} pts
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-1.5 rounded-xl bg-slate-50 p-2.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-slate-700 font-medium">
+                            <GraduationCap className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                             <span>
                               {a.program} · Class of {a.graduationYear}
                             </span>
-                          </div>
-                          <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                            {a.enrollmentNo}
-                          </p>
-                        </td>
-
-                        <td className="py-3.5 px-4">
-                          {a.designation || a.organization ? (
-                            <div>
-                              <p className="text-slate-800 font-medium">
-                                {a.designation || "Graduate"}
-                              </p>
-                              <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
-                                <Building className="h-3 w-3" />
-                                <span>{a.organization || "Independent"}</span>
-                              </p>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-slate-400 italic">Not specified</span>
-                          )}
-                        </td>
-
-                        <td className="py-3.5 px-4">
-                          {a.verificationStatus === "VERIFIED" ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              <CheckCircle2 className="h-3 w-3" />
-                              <span>Verified</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                              <Clock className="h-3 w-3" />
-                              <span>{a.verificationStatus}</span>
-                            </span>
-                          )}
-                        </td>
-
-                        <td className="py-3.5 px-4 text-center">
-                          <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg text-xs">
-                            {a.totalPoints} pts
                           </span>
-                        </td>
+                          <span className="font-mono text-[11px] text-slate-500">
+                            {a.enrollmentNo}
+                          </span>
+                        </div>
+                        <div className="text-slate-600 flex items-center gap-1.5">
+                          <Building className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          <span className="truncate">
+                            {a.designation || a.organization
+                              ? `${a.designation || "Graduate"} · ${a.organization || "Independent"}`
+                              : "Role & organization not specified"}
+                          </span>
+                        </div>
+                      </div>
 
-                        <td className="py-3.5 px-4 text-right">
-                          <Link
-                            to={`${workspaceBase}/alumni/${a.alumniId}`}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-brand-iris bg-brand-iris/10 hover:bg-brand-iris/20 transition-colors"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            <span>View</span>
-                          </Link>
-                        </td>
+                      <div className="flex items-center justify-between pt-1">
+                        {a.verificationStatus === "VERIFIED" ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <CheckCircle2 className="h-3 w-3" />
+                            <span>Verified</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            <Clock className="h-3 w-3" />
+                            <span>{a.verificationStatus}</span>
+                          </span>
+                        )}
+
+                        <Link
+                          to={`${workspaceBase}/alumni/${a.alumniId}`}
+                          className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-lg text-xs font-semibold text-brand-iris bg-brand-iris/10 hover:bg-brand-iris/20 transition-colors"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>View profile</span>
+                        </Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div
+                  className="hidden md:block overflow-x-auto"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Alumni directory table"
+                >
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <th scope="col" className="py-3 px-4">
+                          Alumnus Name
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          Program & Batch
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          Current Role & Org
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          Status
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-center">
+                          Score Points
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-right">
+                          Action
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-sm">
+                      {alumniList.map((a) => (
+                        <tr key={a.alumniId} className="hover:bg-slate-50/50 transition-colors">
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="h-9 w-9 rounded-full bg-brand-iris/10 text-brand-iris font-bold text-xs flex items-center justify-center shrink-0">
+                                {a.fullName.slice(0, 2).toUpperCase()}
+                              </div>
+                              <div>
+                                <p className="font-semibold text-slate-900 leading-tight">
+                                  {a.fullName}
+                                </p>
+                                <p className="text-xs text-slate-400 mt-0.5">{a.email}</p>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-1.5 text-slate-700 font-medium">
+                              <GraduationCap className="h-3.5 w-3.5 text-slate-400" />
+                              <span>
+                                {a.program} · Class of {a.graduationYear}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                              {a.enrollmentNo}
+                            </p>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            {a.designation || a.organization ? (
+                              <div>
+                                <p className="text-slate-800 font-medium">
+                                  {a.designation || "Graduate"}
+                                </p>
+                                <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                                  <Building className="h-3 w-3" />
+                                  <span>{a.organization || "Independent"}</span>
+                                </p>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-400 italic">Not specified</span>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            {a.verificationStatus === "VERIFIED" ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <CheckCircle2 className="h-3 w-3" />
+                                <span>Verified</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                <Clock className="h-3 w-3" />
+                                <span>{a.verificationStatus}</span>
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-4 text-center">
+                            <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg text-xs">
+                              {a.totalPoints} pts
+                            </span>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right">
+                            <Link
+                              to={`${workspaceBase}/alumni/${a.alumniId}`}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-brand-iris bg-brand-iris/10 hover:bg-brand-iris/20 transition-colors"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>View</span>
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
 
             {/* Pagination */}

@@ -107,7 +107,7 @@ export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
             </div>
             <div className="min-w-0 leading-tight">
               <p className="text-xs font-semibold text-white truncate">
-                {user.fullName || "Aarav Deshmukh"}
+                {user.fullName || "Alumni Member"}
               </p>
               <p className="text-[10px] text-[#71778A] truncate mt-0.5">
                 {user.program || "MCA"} · Class of {user.graduationYear || 2024}
