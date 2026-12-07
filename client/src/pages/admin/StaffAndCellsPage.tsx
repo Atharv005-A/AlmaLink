@@ -21,6 +21,7 @@ import {
   useUpdateStaffStatus,
   useResendInvite,
   useDeleteInvitedStaff,
+  CellItem,
   StaffItem,
 } from "@/api/staff-cells.api";
 
@@ -189,6 +190,124 @@ export const StaffAndCellsPage: React.FC = () => {
       );
       setDeletingInvitedStaff(null);
     }
+  };
+
+  const renderCellStatusButton = (cell: CellItem) => (
+    <button
+      type="button"
+      onClick={() => handleToggleCell(cell.cellId)}
+      title="Click to toggle status"
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${
+        cell.isActive
+          ? "text-blue-700 bg-blue-50 border border-blue-200"
+          : "text-slate-500 bg-slate-100 border border-slate-200"
+      }`}
+    >
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${cell.isActive ? "bg-blue-600" : "bg-slate-400"}`}
+      />
+      <span>{cell.isActive ? "Active" : "Inactive"}</span>
+    </button>
+  );
+
+  const renderStaffStatusBadge = (staff: StaffItem) => {
+    const isInvited = staff.status === "INVITED";
+    const isInactive = staff.status === "INACTIVE" || staff.status === "ARCHIVED";
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+          isInvited
+            ? "text-indigo-700 bg-indigo-50 border border-indigo-200"
+            : isInactive
+              ? "text-slate-500 bg-slate-100 border border-slate-200"
+              : "text-blue-700 bg-blue-50 border border-blue-200"
+        }`}
+      >
+        <span
+          className={`h-1.5 w-1.5 rounded-full ${
+            isInvited ? "bg-indigo-500" : isInactive ? "bg-slate-400" : "bg-blue-600"
+          }`}
+        />
+        <span>{isInvited ? "Invited" : isInactive ? "Inactive" : "Active"}</span>
+      </span>
+    );
+  };
+
+  const renderStaffActions = (staff: StaffItem) => {
+    const isCollegeAdmin = staff.role.includes("Admin");
+    const isInvited = staff.status === "INVITED";
+    const isInactive = staff.status === "INACTIVE" || staff.status === "ARCHIVED";
+
+    if (isInvited) {
+      return (
+        <div className="inline-flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => handleResendInvite(staff)}
+            disabled={resendInviteMutation.isPending}
+            className="text-xs font-semibold text-[#5D5FEF] hover:text-[#4B4DDB] transition-colors disabled:opacity-50"
+          >
+            Resend invite
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeletingInvitedStaff(staff)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Delete</span>
+          </button>
+        </div>
+      );
+    }
+
+    if (isCollegeAdmin) {
+      return (
+        <button
+          type="button"
+          onClick={() => setPermissionsModalStaff(staff)}
+          className="text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+        >
+          View permissions
+        </button>
+      );
+    }
+
+    if (isInactive) {
+      return (
+        <button
+          type="button"
+          onClick={() => handleReactivate(staff)}
+          className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition-colors"
+        >
+          Reactivate
+        </button>
+      );
+    }
+
+    return (
+      <div className="inline-flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() =>
+            openAssignModal({
+              cellId: staff.assignedCellId ?? undefined,
+              userId: staff.userId,
+            })
+          }
+          className="text-xs font-semibold text-[#5D5FEF] hover:text-[#4B4DDB] transition-colors"
+        >
+          Transfer cell
+        </button>
+        <button
+          type="button"
+          onClick={() => setDeactivatingStaff(staff)}
+          className="text-xs font-semibold text-slate-600 hover:text-rose-600 transition-colors"
+        >
+          Deactivate
+        </button>
+      </div>
+    );
   };
 
   return (
@@ -364,86 +483,154 @@ export const StaffAndCellsPage: React.FC = () => {
                     <Loader2 className="h-5 w-5 animate-spin text-[#5D5FEF]" />
                     <span>Loading college cells...</span>
                   </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs sm:text-sm">
-                      <thead className="bg-slate-50 text-slate-500 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100">
-                        <tr>
-                          <th className="px-6 py-3.5">Cell</th>
-                          <th className="px-6 py-3.5">Coordinators</th>
-                          <th className="px-6 py-3.5">Focus</th>
-                          <th className="px-6 py-3.5 text-center">Upcoming</th>
-                          <th className="px-6 py-3.5 text-center">Approved records</th>
-                          <th className="px-6 py-3.5 text-center">Status</th>
-                          <th className="px-6 py-3.5 text-right">Assignment</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {cellsData?.map((cell) => {
-                          const coordinatorNames = cell.coordinators.map((c) => c.fullName);
-                          return (
-                            <tr
-                              key={cell.cellId}
-                              className="hover:bg-slate-50/60 transition-colors"
-                            >
-                              <td className="px-6 py-4 font-semibold text-slate-900">
-                                {cell.name.replace(" Cell", "")}
-                              </td>
-                              <td className="px-6 py-4 text-slate-600">
-                                {coordinatorNames.length > 0 ? (
-                                  <span>{coordinatorNames.join(", ")}</span>
-                                ) : (
-                                  <span className="text-amber-600 italic font-normal">
-                                    Awaiting assignment
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-6 py-4 text-slate-500">{cell.focus}</td>
-                              <td className="px-6 py-4 text-center font-medium text-slate-900">
-                                {cell.upcomingCount}
-                              </td>
-                              <td className="px-6 py-4 text-center font-medium text-slate-900">
-                                {cell.approvedRecordsCount}
-                              </td>
-                              <td className="px-6 py-4 text-center">
-                                <button
-                                  onClick={() => handleToggleCell(cell.cellId)}
-                                  title="Click to toggle status"
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${
-                                    cell.isActive
-                                      ? "text-blue-700 bg-blue-50 border border-blue-200"
-                                      : "text-slate-500 bg-slate-100 border border-slate-200"
-                                  }`}
-                                >
-                                  <span
-                                    className={`h-1.5 w-1.5 rounded-full ${
-                                      cell.isActive ? "bg-blue-600" : "bg-slate-400"
-                                    }`}
-                                  />
-                                  <span>{cell.isActive ? "Active" : "Inactive"}</span>
-                                </button>
-                              </td>
-                              <td className="px-6 py-4 text-right">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openAssignModal({
-                                      cellId: cell.cellId,
-                                      userId: cell.coordinators[0]?.userId,
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#5D5FEF] hover:text-[#4B4DDB] transition-colors"
-                                >
-                                  <UserCog className="h-3.5 w-3.5" />
-                                  <span>{coordinatorNames.length > 0 ? "Reassign" : "Assign"}</span>
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                ) : !cellsData || cellsData.length === 0 ? (
+                  <div className="p-12 text-center text-xs text-slate-400">
+                    No college engagement cells configured yet.
                   </div>
+                ) : (
+                  <>
+                    {/* Mobile Cards */}
+                    <div className="md:hidden divide-y divide-slate-100">
+                      {cellsData.map((cell) => {
+                        const coordinatorNames = cell.coordinators.map((c) => c.fullName);
+                        return (
+                          <div key={cell.cellId} className="p-4 space-y-3 text-xs">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="font-semibold text-sm text-slate-900">
+                                  {cell.name.replace(" Cell", "")}
+                                </p>
+                                <p className="text-slate-500 mt-0.5">{cell.focus}</p>
+                              </div>
+                              {renderCellStatusButton(cell)}
+                            </div>
+
+                            <div className="rounded-xl bg-slate-50 p-2.5 space-y-1.5">
+                              <div>
+                                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                                  Coordinators
+                                </span>
+                                {coordinatorNames.length > 0 ? (
+                                  <span className="font-medium text-slate-700">
+                                    {coordinatorNames.join(", ")}
+                                  </span>
+                                ) : (
+                                  <span className="text-amber-600 italic">Awaiting assignment</span>
+                                )}
+                              </div>
+                              <div className="flex items-center justify-between text-slate-600 pt-1 border-t border-slate-200/70">
+                                <span>Upcoming: {cell.upcomingCount}</span>
+                                <span>Approved records: {cell.approvedRecordsCount}</span>
+                              </div>
+                            </div>
+
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openAssignModal({
+                                    cellId: cell.cellId,
+                                    userId: cell.coordinators[0]?.userId,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[#5D5FEF]/10 text-xs font-semibold text-[#5D5FEF] hover:bg-[#5D5FEF]/20 transition-colors"
+                              >
+                                <UserCog className="h-3.5 w-3.5" />
+                                <span>{coordinatorNames.length > 0 ? "Reassign" : "Assign"}</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div
+                      className="hidden md:block overflow-x-auto"
+                      tabIndex={0}
+                      role="region"
+                      aria-label="College engagement cells table"
+                    >
+                      <table className="w-full text-left text-xs sm:text-sm">
+                        <thead className="bg-slate-50 text-slate-500 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100">
+                          <tr>
+                            <th scope="col" className="px-6 py-3.5">
+                              Cell
+                            </th>
+                            <th scope="col" className="px-6 py-3.5">
+                              Coordinators
+                            </th>
+                            <th scope="col" className="px-6 py-3.5">
+                              Focus
+                            </th>
+                            <th scope="col" className="px-6 py-3.5 text-center">
+                              Upcoming
+                            </th>
+                            <th scope="col" className="px-6 py-3.5 text-center">
+                              Approved records
+                            </th>
+                            <th scope="col" className="px-6 py-3.5 text-center">
+                              Status
+                            </th>
+                            <th scope="col" className="px-6 py-3.5 text-right">
+                              Assignment
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {cellsData.map((cell) => {
+                            const coordinatorNames = cell.coordinators.map((c) => c.fullName);
+                            return (
+                              <tr
+                                key={cell.cellId}
+                                className="hover:bg-slate-50/60 transition-colors"
+                              >
+                                <td className="px-6 py-4 font-semibold text-slate-900">
+                                  {cell.name.replace(" Cell", "")}
+                                </td>
+                                <td className="px-6 py-4 text-slate-600">
+                                  {coordinatorNames.length > 0 ? (
+                                    <span>{coordinatorNames.join(", ")}</span>
+                                  ) : (
+                                    <span className="text-amber-600 italic font-normal">
+                                      Awaiting assignment
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-6 py-4 text-slate-500">{cell.focus}</td>
+                                <td className="px-6 py-4 text-center font-medium text-slate-900">
+                                  {cell.upcomingCount}
+                                </td>
+                                <td className="px-6 py-4 text-center font-medium text-slate-900">
+                                  {cell.approvedRecordsCount}
+                                </td>
+                                <td className="px-6 py-4 text-center">
+                                  {renderCellStatusButton(cell)}
+                                </td>
+                                <td className="px-6 py-4 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openAssignModal({
+                                        cellId: cell.cellId,
+                                        userId: cell.coordinators[0]?.userId,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#5D5FEF] hover:text-[#4B4DDB] transition-colors"
+                                  >
+                                    <UserCog className="h-3.5 w-3.5" />
+                                    <span>
+                                      {coordinatorNames.length > 0 ? "Reassign" : "Assign"}
+                                    </span>
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
 
                 <div className="p-4 bg-slate-50/50 border-t border-slate-100 text-[11px] text-slate-500">
@@ -598,27 +785,80 @@ export const StaffAndCellsPage: React.FC = () => {
                     <Loader2 className="h-5 w-5 animate-spin text-[#5D5FEF]" />
                     <span>Loading staff directory...</span>
                   </div>
+                ) : !staffData || staffData.length === 0 ? (
+                  <div className="p-12 text-center text-xs text-slate-400">
+                    No staff accounts match the active filters.
+                  </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs sm:text-sm">
-                      <thead className="bg-slate-50 text-slate-500 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100">
-                        <tr>
-                          <th className="px-6 py-3.5">Staff member</th>
-                          <th className="px-6 py-3.5">Email</th>
-                          <th className="px-6 py-3.5">Role</th>
-                          <th className="px-6 py-3.5">Assigned cell</th>
-                          <th className="px-6 py-3.5 text-center">Status</th>
-                          <th className="px-6 py-3.5 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {staffData?.map((staff) => {
-                          const isCollegeAdmin = staff.role.includes("Admin");
-                          const isInvited = staff.status === "INVITED";
-                          const isInactive =
-                            staff.status === "INACTIVE" || staff.status === "ARCHIVED";
+                  <>
+                    {/* Mobile Card List */}
+                    <div className="md:hidden divide-y divide-slate-100">
+                      {staffData.map((staff) => (
+                        <div key={staff.userId} className="p-4 space-y-2.5 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-sm text-slate-900 truncate">
+                                {staff.fullName}
+                              </p>
+                              <p className="text-slate-500 truncate">{staff.email}</p>
+                            </div>
+                            {renderStaffStatusBadge(staff)}
+                          </div>
 
-                          return (
+                          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5">
+                            <div>
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                                Role
+                              </span>
+                              <span className="font-medium text-slate-700">{staff.role}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                                Assigned cell
+                              </span>
+                              <span className="font-medium text-slate-700">
+                                {staff.assignedCellName?.replace(" Cell", "") || "Unassigned"}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex justify-end pt-1">{renderStaffActions(staff)}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div
+                      className="hidden md:block overflow-x-auto"
+                      tabIndex={0}
+                      role="region"
+                      aria-label="College staff directory table"
+                    >
+                      <table className="w-full text-left text-xs sm:text-sm">
+                        <thead className="bg-slate-50 text-slate-500 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100">
+                          <tr>
+                            <th scope="col" className="px-6 py-3.5">
+                              Staff member
+                            </th>
+                            <th scope="col" className="px-6 py-3.5">
+                              Email
+                            </th>
+                            <th scope="col" className="px-6 py-3.5">
+                              Role
+                            </th>
+                            <th scope="col" className="px-6 py-3.5">
+                              Assigned cell
+                            </th>
+                            <th scope="col" className="px-6 py-3.5 text-center">
+                              Status
+                            </th>
+                            <th scope="col" className="px-6 py-3.5 text-right">
+                              Action
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {staffData.map((staff) => (
                             <tr
                               key={staff.userId}
                               className="hover:bg-slate-50/60 transition-colors"
@@ -634,92 +874,15 @@ export const StaffAndCellsPage: React.FC = () => {
                                 {staff.assignedCellName?.replace(" Cell", "")}
                               </td>
                               <td className="px-6 py-4 text-center">
-                                <span
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                                    isInvited
-                                      ? "text-indigo-700 bg-indigo-50 border border-indigo-200"
-                                      : isInactive
-                                        ? "text-slate-500 bg-slate-100 border border-slate-200"
-                                        : "text-blue-700 bg-blue-50 border border-blue-200"
-                                  }`}
-                                >
-                                  <span
-                                    className={`h-1.5 w-1.5 rounded-full ${
-                                      isInvited
-                                        ? "bg-indigo-500"
-                                        : isInactive
-                                          ? "bg-slate-400"
-                                          : "bg-blue-600"
-                                    }`}
-                                  />
-                                  <span>
-                                    {isInvited ? "Invited" : isInactive ? "Inactive" : "Active"}
-                                  </span>
-                                </span>
+                                {renderStaffStatusBadge(staff)}
                               </td>
-                              <td className="px-6 py-4 text-right">
-                                {isInvited ? (
-                                  <div className="inline-flex items-center gap-3">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleResendInvite(staff)}
-                                      disabled={resendInviteMutation.isPending}
-                                      className="text-xs font-semibold text-[#5D5FEF] hover:text-[#4B4DDB] transition-colors disabled:opacity-50"
-                                    >
-                                      Resend invite
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setDeletingInvitedStaff(staff)}
-                                      className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                      <span>Delete</span>
-                                    </button>
-                                  </div>
-                                ) : isCollegeAdmin ? (
-                                  <button
-                                    onClick={() => setPermissionsModalStaff(staff)}
-                                    className="text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
-                                  >
-                                    View permissions
-                                  </button>
-                                ) : isInactive ? (
-                                  <button
-                                    onClick={() => handleReactivate(staff)}
-                                    className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition-colors"
-                                  >
-                                    Reactivate
-                                  </button>
-                                ) : (
-                                  <div className="inline-flex items-center gap-3">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        openAssignModal({
-                                          cellId: staff.assignedCellId ?? undefined,
-                                          userId: staff.userId,
-                                        })
-                                      }
-                                      className="text-xs font-semibold text-[#5D5FEF] hover:text-[#4B4DDB] transition-colors"
-                                    >
-                                      Transfer cell
-                                    </button>
-                                    <button
-                                      onClick={() => setDeactivatingStaff(staff)}
-                                      className="text-xs font-semibold text-slate-600 hover:text-rose-600 transition-colors"
-                                    >
-                                      Deactivate
-                                    </button>
-                                  </div>
-                                )}
-                              </td>
+                              <td className="px-6 py-4 text-right">{renderStaffActions(staff)}</td>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
 
                 <div className="p-4 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
