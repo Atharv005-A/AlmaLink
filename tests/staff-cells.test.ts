@@ -4,6 +4,11 @@ import {
   assignCoordinatorSchema,
   inviteStaffSchema,
 } from "../shared/src/schemas/cell.schema.js";
+import { Role } from "../shared/src/enums/roles.enum.js";
+import {
+  validateCoordinatorAssignment,
+  buildAssignmentAuditDetails,
+} from "../server/src/utils/staff-assignment.js";
 
 function getCellFocusSummary(code: string, description?: string | null): string {
   if (code === "TECH") return "Workshops · Hackathons";
@@ -130,6 +135,80 @@ describe("Staff and Cells Management (Module 5)", () => {
 
     it("should map cell coordinator to Coordinator", () => {
       expect(getStaffDisplayRole("CELL_COORDINATOR")).toBe("Coordinator");
+    });
+  });
+
+  describe("Coordinator Assignment Validation & Handover Helpers", () => {
+    const activeCell = { cellId: 2, name: "Placement Cell", isActive: true };
+
+    it("rejects assignment when target cell or user is missing", () => {
+      expect(
+        validateCoordinatorAssignment(
+          {
+            userId: 3,
+            fullName: "Prof. Test",
+            status: "ACTIVE",
+            role: { name: Role.CELL_COORDINATOR },
+          },
+          null
+        )
+      ).toEqual({ ok: false, statusCode: 404, message: "Target cell not found." });
+
+      expect(validateCoordinatorAssignment(null, activeCell)).toEqual({
+        ok: false,
+        statusCode: 404,
+        message: "Staff user not found.",
+      });
+    });
+
+    it("rejects non-coordinator roles and inactive/archived accounts", () => {
+      expect(
+        validateCoordinatorAssignment(
+          { userId: 4, fullName: "Alumnus", status: "ACTIVE", role: { name: Role.ALUMNI } },
+          activeCell
+        )
+      ).toEqual({
+        ok: false,
+        statusCode: 400,
+        message: "Only Cell Coordinator accounts can be assigned to a specific cell.",
+      });
+
+      expect(
+        validateCoordinatorAssignment(
+          {
+            userId: 5,
+            fullName: "Retired Coordinator",
+            status: "INACTIVE",
+            role: { name: Role.CELL_COORDINATOR },
+          },
+          activeCell
+        )
+      ).toEqual({
+        ok: false,
+        statusCode: 400,
+        message: "Cannot assign an inactive or archived account. Reactivate the account first.",
+      });
+    });
+
+    it("allows active and invited coordinators and formats transfer audit strings", () => {
+      expect(
+        validateCoordinatorAssignment(
+          {
+            userId: 6,
+            fullName: "Invited Coordinator",
+            status: "INVITED",
+            role: { name: Role.CELL_COORDINATOR },
+          },
+          activeCell
+        )
+      ).toEqual({ ok: true });
+
+      expect(buildAssignmentAuditDetails("Prof. Test", "Technical Cell", "Placement Cell")).toBe(
+        "Transferred Prof. Test from Technical Cell to Placement Cell"
+      );
+      expect(buildAssignmentAuditDetails("Prof. Test", null, "Placement Cell")).toBe(
+        "Assigned Prof. Test to Placement Cell"
+      );
     });
   });
 });

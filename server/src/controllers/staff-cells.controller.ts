@@ -5,6 +5,10 @@ import { EmailService } from "../services/email.service.js";
 import { AuthService } from "../services/auth.service.js";
 import { NotificationService } from "../services/notification.service.js";
 import {
+  buildAssignmentAuditDetails,
+  validateCoordinatorAssignment,
+} from "../utils/staff-assignment.js";
+import {
   Role,
   AuditAction,
   createCellSchema,
@@ -263,43 +267,81 @@ export class StaffCellsController {
 
       const { userId } = parsed.data;
 
-      // Enforce 1-coordinator-to-1-cell rule
-      await prisma.cellCoordinator.deleteMany({
-        where: { userId },
-      });
+      const [targetCell, targetUser] = await Promise.all([
+        prisma.cell.findUnique({
+          where: { cellId },
+          select: { cellId: true, name: true, isActive: true },
+        }),
+        prisma.user.findUnique({
+          where: { userId },
+          include: {
+            role: { select: { name: true } },
+            cellCoordinator: { include: { cell: { select: { name: true } } } },
+          },
+        }),
+      ]);
 
-      const assignment = await prisma.cellCoordinator.create({
-        data: { cellId, userId },
-        include: {
-          user: { select: { fullName: true, email: true } },
-          cell: { select: { name: true } },
-        },
-      });
+      const validation = validateCoordinatorAssignment(targetUser, targetCell);
+      if (!validation.ok) {
+        res.status(validation.statusCode).json({
+          status: "fail",
+          success: false,
+          message: validation.message,
+        });
+        return;
+      }
 
-      // Audit Log
+      const previousCellName = targetUser!.cellCoordinator?.cell?.name || null;
       const actorId = req.user?.userId;
-      if (actorId) {
-        await prisma.auditLog
-          .create({
+      const forwardedFor = (req.headers["x-forwarded-for"] as string | undefined)
+        ?.split(",")[0]
+        ?.trim();
+      const clientIp = (forwardedFor || req.ip || "127.0.0.1").slice(0, 45);
+
+      const assignment = await prisma.$transaction(async (tx) => {
+        // Enforce 1-cell-per-coordinator rule while preserving other coordinators in target cell
+        await tx.cellCoordinator.deleteMany({
+          where: { userId },
+        });
+
+        const created = await tx.cellCoordinator.create({
+          data: { cellId, userId },
+          include: {
+            user: { select: { fullName: true, email: true } },
+            cell: { select: { name: true } },
+          },
+        });
+
+        if (actorId) {
+          await tx.auditLog.create({
             data: {
               userId: actorId,
               action: AuditAction.COORDINATOR_ASSIGNED,
               entityType: "CELL_COORDINATOR",
               entityId: cellId,
-              details: `Assigned ${assignment.user.fullName} to ${assignment.cell.name}`,
-              ipAddress: req.ip || "127.0.0.1",
+              details: buildAssignmentAuditDetails(
+                created.user.fullName,
+                previousCellName,
+                created.cell.name
+              ),
+              ipAddress: clientIp,
             },
-          })
-          .catch(() => {});
-      }
+          });
+        }
 
-      await NotificationService.createNotification({
-        userId,
-        title: "Cell Assignment Updated",
-        message: `You have been assigned as coordinator for ${assignment.cell.name}.`,
-        type: "INFO",
-        link: "/coordinator/dashboard",
-      }).catch(() => {});
+        await NotificationService.createNotification(
+          {
+            userId,
+            title: "Cell Assignment Updated",
+            message: `You have been assigned as coordinator for ${created.cell.name}.`,
+            type: "INFO",
+            link: "/coordinator/dashboard",
+          },
+          tx
+        );
+
+        return created;
+      });
 
       res.status(200).json({
         status: "success",
