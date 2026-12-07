@@ -34,6 +34,10 @@ export const AlumniDetailPage: React.FC = () => {
   const currentUser = getStoredUser<{ role?: Role | string }>();
   const isAdmin =
     currentUser?.role === Role.SUPER_ADMIN || currentUser?.role === Role.COLLEGE_ADMIN;
+  const isCoordinator = currentUser
+    ? currentUser.role === Role.CELL_COORDINATOR
+    : window.location.pathname.startsWith("/coordinator");
+  const workspaceBase = isCoordinator ? "/coordinator" : "/admin";
 
   const [activeModal, setActiveModal] = useState<"edit" | "points" | "status" | null>(null);
   const [selectedParticipationId, setSelectedParticipationId] = useState<number | null>(null);
@@ -89,8 +93,11 @@ export const AlumniDetailPage: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         <AdminHeader
           breadcrumbs={[
-            { label: "Admin", href: "/admin/dashboard" },
-            { label: "Alumni Directory", href: "/admin/alumni" },
+            {
+              label: isCoordinator ? "Cell Workspace" : "Admin",
+              href: `${workspaceBase}/dashboard`,
+            },
+            { label: "Alumni Directory", href: `${workspaceBase}/alumni` },
             { label: profile ? profile.fullName : "Profile Detail" },
           ]}
         />
@@ -99,7 +106,7 @@ export const AlumniDetailPage: React.FC = () => {
           {/* Back link & Admin Actions Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <Link
-              to="/admin/alumni"
+              to={`${workspaceBase}/alumni`}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
             >
               <ArrowLeft className="h-4 w-4" />

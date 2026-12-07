@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 
 import { useActivity } from "@/api/activities.api";
-import { useMatchmaking, useDispatchInvitations, IMCC_DEMO_ALUMNI } from "@/api/invitations.api";
+import { useMatchmaking, useDispatchInvitations } from "@/api/invitations.api";
 import { ActivityMatchScore } from "@almalink/shared";
 import { cn } from "@/lib/utils";
 
@@ -53,17 +53,6 @@ export const FindAndInvitePage: React.FC = () => {
   // ── Fetch current activity & matchmaking list ──
   const { data: activity } = useActivity(activityId || undefined);
   const { data: matches = [], isLoading } = useMatchmaking(activityId);
-
-  // ── Role & Path Context ──
-  let user: { role?: string } | null = null;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {}
-  const isCoordinator = user
-    ? user.role === "CELL_COORDINATOR"
-    : window.location.pathname.startsWith("/coordinator");
-  const basePath = isCoordinator ? "/coordinator" : "/admin";
 
   // ── Local UI State ──
   const [searchQuery, setSearchQuery] = useState("");
@@ -91,10 +80,7 @@ export const FindAndInvitePage: React.FC = () => {
       const query = searchQuery.trim().toLowerCase();
       if (!query) return matchScorePass;
 
-      const fullAlumnus = IMCC_DEMO_ALUMNI.find((a) => a.alumniId === alumnus.alumniId);
-      const skillsSource =
-        alumnus.skills && alumnus.skills.length > 0 ? alumnus.skills : fullAlumnus?.skills || [];
-      const skillsStr = skillsSource.join(" ").toLowerCase();
+      const skillsStr = (alumnus.skills || []).join(" ").toLowerCase();
 
       const nameMatch = alumnus.fullName.toLowerCase().includes(query);
       const orgMatch = (alumnus.organization || "").toLowerCase().includes(query);
@@ -142,7 +128,7 @@ export const FindAndInvitePage: React.FC = () => {
       {
         onSuccess: () => {
           setIsDispatchModalOpen(false);
-          navigate(`${basePath}/activities/${activityId}/invitations`);
+          navigate(`/coordinator/activities/${activityId}/invitations`);
         },
       }
     );
@@ -157,8 +143,8 @@ export const FindAndInvitePage: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         <AdminHeader
           breadcrumbs={[
-            { label: "Workspace", href: `${basePath}/dashboard` },
-            { label: "Activities", href: `${basePath}/activities` },
+            { label: "Workspace", href: "/coordinator/dashboard" },
+            { label: "Activities", href: "/coordinator/activities" },
             { label: activity?.title || "Find & Invite Alumni" },
           ]}
         />
@@ -169,7 +155,7 @@ export const FindAndInvitePage: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="flex items-center gap-3">
                 <button
-                  onClick={() => navigate(`${basePath}/activities`)}
+                  onClick={() => navigate("/coordinator/activities")}
                   className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition-colors"
                 >
                   <ArrowLeft className="h-5 w-5" />
@@ -192,7 +178,7 @@ export const FindAndInvitePage: React.FC = () => {
 
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => navigate(`${basePath}/activities/${activityId}/invitations`)}
+                  onClick={() => navigate(`/coordinator/activities/${activityId}/invitations`)}
                   className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <Users className="h-4 w-4 text-slate-500" />
@@ -305,7 +291,6 @@ export const FindAndInvitePage: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredMatches.map((alumnus: ActivityMatchScore) => {
                   const isSelected = selectedAlumniIds.includes(alumnus.alumniId);
-                  const fullDetails = IMCC_DEMO_ALUMNI.find((a) => a.alumniId === alumnus.alumniId);
 
                   // Match pill styling based on score
                   const getMatchPill = (pct: number) => {
@@ -360,8 +345,7 @@ export const FindAndInvitePage: React.FC = () => {
                               {alumnus.fullName}
                             </h3>
                             <p className="text-xs text-slate-500 font-medium mt-0.5">
-                              {alumnus.program || fullDetails?.program || "MCA"} Class of{" "}
-                              {alumnus.graduationYear} ·{" "}
+                              {alumnus.program || "MCA"} Class of {alumnus.graduationYear} ·{" "}
                               <span className="text-slate-800 font-semibold">
                                 {alumnus.organization}
                               </span>
@@ -387,9 +371,9 @@ export const FindAndInvitePage: React.FC = () => {
                             Matched Skills ({alumnus.matchedTags.length}/{alumnus.totalRequiredTags}
                             )
                           </span>
-                          {(alumnus.availability || fullDetails?.availability) && (
+                          {alumnus.availability && (
                             <span className="text-slate-500 text-[11px] truncate max-w-[200px]">
-                              🕒 {alumnus.availability || fullDetails?.availability}
+                              🕒 {alumnus.availability}
                             </span>
                           )}
                         </div>
@@ -406,7 +390,7 @@ export const FindAndInvitePage: React.FC = () => {
                           ))}
 
                           {/* Remaining skills in subtle slate */}
-                          {(alumnus.skills || fullDetails?.skills || [])
+                          {(alumnus.skills || [])
                             .filter((s) => !alumnus.matchedTags.includes(s))
                             .slice(0, 3)
                             .map((tag) => (

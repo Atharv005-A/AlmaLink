@@ -48,30 +48,19 @@ export const StaffOnboardingPage: React.FC = () => {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Pre-filled staff details (resolved dynamically from invitation token via API)
   const [staffDetails, setStaffDetails] = useState<{
     fullName: string;
     email: string;
     assignedCell: string;
     cellCode: string;
     role: string;
-  }>(() =>
-    token
-      ? {
-          fullName: "Loading invitation...",
-          email: "",
-          assignedCell: "Verifying assigned cell...",
-          cellCode: "",
-          role: "Staff",
-        }
-      : {
-          fullName: "Prof. Meera Kulkarni",
-          email: "meera.tech@imcc.mespune.in",
-          assignedCell: "Technical & Co-curricular Cell",
-          cellCode: "TECH",
-          role: "Cell Coordinator",
-        }
-  );
+  }>({
+    fullName: token ? "Loading invitation..." : "",
+    email: "",
+    assignedCell: token ? "Verifying assigned cell..." : "",
+    cellCode: "",
+    role: "Staff",
+  });
 
   useEffect(() => {
     if (!token) return;
@@ -239,6 +228,43 @@ export const StaffOnboardingPage: React.FC = () => {
                 </div>
               </div>
             </div>
+          ) : !token ? (
+            <div className="space-y-5">
+              {/* MISSING TOKEN STATE: Prompt user to open email invite link */}
+              <div className="space-y-1">
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                  Invitation link required
+                </h2>
+                <p className="text-sm text-slate-500 leading-snug">
+                  Staff accounts can only be activated using the personal link sent by college
+                  administration.
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-rose-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-7 space-y-4">
+                <div className="flex items-start gap-3 text-rose-700">
+                  <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+                  <div className="space-y-1 text-xs leading-relaxed">
+                    <p className="font-semibold text-sm text-slate-900">Missing invitation token</p>
+                    <p className="text-slate-600">
+                      Please open the full onboarding link from your IMCC AlmaLink invitation email,
+                      or request a fresh invite from the College Administrator.
+                    </p>
+                  </div>
+                </div>
+
+                <Link to="/login" className="block pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full h-10 rounded-xl border-slate-200 text-sm font-semibold text-slate-800 inline-flex items-center justify-center gap-2"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Back to sign in</span>
+                  </Button>
+                </Link>
+              </div>
+            </div>
           ) : (
             /* ========================================================== */
             /* FORM STATE: Set coordinator password                       */
@@ -280,17 +306,6 @@ export const StaffOnboardingPage: React.FC = () => {
                   </span>
                 </div>
               </div>
-
-              {/* Token Missing Warning Banner */}
-              {!token && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2 shadow-xs">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>
-                    Demo mode: No token in URL. In production, teachers open the link from their
-                    invitation email.
-                  </span>
-                </div>
-              )}
 
               {/* Already Activated Notice Banner */}
               {alreadyActivated && (

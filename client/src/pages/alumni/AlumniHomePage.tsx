@@ -4,6 +4,7 @@ import { AlumniSidebar } from "@/components/layout/AlumniSidebar";
 import { AlumniHeader } from "@/components/layout/AlumniHeader";
 import { authApi } from "@/api/auth.api";
 import { useAlumniDashboard } from "@/api/alumni.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { User, Mail, ArrowRight, CheckCircle2, Clock } from "lucide-react";
 
 export const AlumniHomePage: React.FC = () => {
@@ -12,14 +13,7 @@ export const AlumniHomePage: React.FC = () => {
     email?: string;
     program?: string | null;
     graduationYear?: number | null;
-  } | null>(() => {
-    try {
-      const raw = localStorage.getItem("almalink_user");
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  });
+  } | null>(() => getStoredUser());
 
   const { data: dashboard } = useAlumniDashboard();
 

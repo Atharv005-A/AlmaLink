@@ -100,6 +100,7 @@ export class ReportsController {
             ...(Object.keys(activityWhere).length > 0 ? { activity: activityWhere } : {}),
           },
           select: {
+            alumniId: true,
             pointsAwarded: true,
             activity: {
               select: {
@@ -130,6 +131,7 @@ export class ReportsController {
         totalInvitations > 0 ? Math.round((acceptedInvitations / totalInvitations) * 100) : 0;
 
       const totalPointsAwarded = participations.reduce((sum, p) => sum + p.pointsAwarded, 0);
+      const engagedAlumniCount = new Set(participations.map((p) => p.alumniId)).size;
 
       const visibleCells = filters.cellId
         ? cells.filter((c) => c.cellId === filters.cellId)
@@ -172,6 +174,7 @@ export class ReportsController {
             total: totalAlumni,
             verified: verifiedAlumni,
             pending: pendingVerifications,
+            engaged: engagedAlumniCount,
             programBreakdown: programStats.map((p) => ({
               program: p.program,
               count: p._count.alumniId,

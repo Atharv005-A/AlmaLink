@@ -42,7 +42,7 @@ function formatDateTime(isoString: string): string {
 
 interface ActivityCardProps {
   activity: ActivityDTO;
-  isCoordinator: boolean;
+  isCoordinator?: boolean;
   onView: (id: number) => void;
   onStatusChange: (id: number, newStatus: ActivityStatus) => void;
   onDelete: (id: number) => void;
@@ -50,7 +50,7 @@ interface ActivityCardProps {
 
 export const ActivityCard: React.FC<ActivityCardProps> = ({
   activity,
-  isCoordinator,
+  isCoordinator = true,
   onView,
   onStatusChange,
   onDelete,

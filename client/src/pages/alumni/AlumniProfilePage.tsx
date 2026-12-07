@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { AlumniSidebar } from "@/components/layout/AlumniSidebar";
 import { AlumniHeader } from "@/components/layout/AlumniHeader";
 import { useAlumniProfile, useUpdateAlumniProfile } from "@/api/alumni.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { X, Check, Loader2 } from "lucide-react";
 
 const INDUSTRY_OPTIONS = [
@@ -34,14 +35,7 @@ export const AlumniProfilePage: React.FC = () => {
     enrollmentNo?: string;
     program?: string;
     graduationYear?: number;
-  }>(() => {
-    try {
-      const raw = localStorage.getItem("almalink_user");
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
+  }>(() => getStoredUser() ?? {});
 
   // Form Fields (matching Figma 3314:45198)
   const [organization, setOrganization] = useState("");

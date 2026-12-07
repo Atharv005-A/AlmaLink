@@ -117,13 +117,11 @@ export const App: React.FC = () => {
             }
           />
 
-          {/* Module 3 & 4: Activity & Event Management (Cell Coordinator Workspace) */}
+          {/* Module 3 & 4: Activity & Event Management (Cell Coordinator ONLY) */}
           <Route
             path="/coordinator/activities"
             element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
                 <ActivitiesListPage />
               </ProtectedRoute>
             }
@@ -131,9 +129,7 @@ export const App: React.FC = () => {
           <Route
             path="/coordinator/activities/create"
             element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
                 <CreateActivityPage />
               </ProtectedRoute>
             }
@@ -141,9 +137,7 @@ export const App: React.FC = () => {
           <Route
             path="/coordinator/activities/:id/invite"
             element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
                 <FindAndInvitePage />
               </ProtectedRoute>
             }
@@ -151,9 +145,7 @@ export const App: React.FC = () => {
           <Route
             path="/coordinator/activities/:id/match"
             element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
                 <FindAndInvitePage />
               </ProtectedRoute>
             }
@@ -161,9 +153,7 @@ export const App: React.FC = () => {
           <Route
             path="/coordinator/activities/:id/invitations"
             element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
                 <InvitationTrackingPage />
               </ProtectedRoute>
             }
@@ -171,9 +161,7 @@ export const App: React.FC = () => {
           <Route
             path="/coordinator/activities/:id/invites"
             element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
                 <InvitationTrackingPage />
               </ProtectedRoute>
             }
@@ -181,90 +169,16 @@ export const App: React.FC = () => {
           <Route
             path="/coordinator/invitations"
             element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
                 <InvitationTrackingPage />
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/admin/invitations"
-            element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
-                <InvitationTrackingPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/activities"
-            element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
-                <ActivitiesListPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/activities/create"
-            element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
-                <CreateActivityPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/activities/:id/invite"
-            element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
-                <FindAndInvitePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/activities/:id/match"
-            element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
-                <FindAndInvitePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/activities/:id/invitations"
-            element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
-                <InvitationTrackingPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/activities/:id/invites"
-            element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
-                <InvitationTrackingPage />
-              </ProtectedRoute>
-            }
-          />
-          {/* Module 6: Attendance Recording & Contribution Points */}
+          {/* Module 6: Attendance Recording & Contribution Points (Cell Coordinator ONLY) */}
           <Route
             path="/coordinator/activities/:id/participation"
             element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
                 <AttendanceRecordingPage />
               </ProtectedRoute>
             }
@@ -272,9 +186,7 @@ export const App: React.FC = () => {
           <Route
             path="/coordinator/activities/:id/attendance"
             element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
                 <AttendanceRecordingPage />
               </ProtectedRoute>
             }
@@ -282,39 +194,7 @@ export const App: React.FC = () => {
           <Route
             path="/coordinator/participation"
             element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
-                <AttendanceRecordingPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/activities/:id/participation"
-            element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
-                <AttendanceRecordingPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/activities/:id/attendance"
-            element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
-                <AttendanceRecordingPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/participation"
-            element={
-              <ProtectedRoute
-                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
-              >
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
                 <AttendanceRecordingPage />
               </ProtectedRoute>
             }
@@ -431,6 +311,16 @@ export const App: React.FC = () => {
                 allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
               >
                 <AlumniDirectoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/coordinator/alumni/:id"
+            element={
+              <ProtectedRoute
+                allowedRoles={[Role.SUPER_ADMIN, Role.COLLEGE_ADMIN, Role.CELL_COORDINATOR]}
+              >
+                <AlumniDetailPage />
               </ProtectedRoute>
             }
           />

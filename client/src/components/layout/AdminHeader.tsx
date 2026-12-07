@@ -1,9 +1,10 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "@/api/auth.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { NotificationBell } from "@/components/common/NotificationBell";
 import { HeaderUserMenu } from "@/components/common/HeaderUserMenu";
-import { LayoutDashboard, Bell } from "lucide-react";
+import { LayoutDashboard, Bell, ShieldCheck } from "lucide-react";
 
 interface AdminHeaderProps {
   breadcrumbs?: { label: string; href?: string }[];
@@ -14,31 +15,18 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 }) => {
   const navigate = useNavigate();
 
-  let user: { fullName?: string; email?: string; role?: string } | null = null;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {}
+  const storedUser = getStoredUser();
 
-  const isCoordinator = user
-    ? user.role === "CELL_COORDINATOR"
+  const isCoordinator = storedUser
+    ? storedUser.role === "CELL_COORDINATOR"
     : window.location.pathname.startsWith("/coordinator");
 
-  if (!user) {
-    if (isCoordinator) {
-      user = {
-        fullName: "Prof. Meera Kulkarni",
-        email: "meera.tech@imcc.mespune.in",
-        role: "CELL_COORDINATOR",
-      };
-    } else {
-      user = {
-        fullName: "Dr. Anjali Joshi",
-        email: "admin@imcc.mespune.in",
-        role: "COLLEGE_ADMIN",
-      };
-    }
-  }
+  const user = storedUser ?? {
+    fullName: isCoordinator ? "Cell Coordinator" : "College Administrator",
+    email: "",
+    role: isCoordinator ? "CELL_COORDINATOR" : "COLLEGE_ADMIN",
+    cellName: null,
+  };
 
   const getInitials = (name?: string) => {
     if (!name) return "AJ";
@@ -98,13 +86,20 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         })}
       </nav>
 
-      {/* Right: Unified Notification Bell & User Dropdown */}
+      {/* Right: Cell Scope Pill (Coordinators), Notification Bell & User Dropdown */}
       <div className="flex items-center gap-3">
+        {isCoordinator && user.cellName && (
+          <div className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#5D5FEF]/15 border border-[#5D5FEF]/30 text-[11px] font-semibold text-[#C7D2FE]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#818CF8] shrink-0" />
+            <span>Assigned cell · {user.cellName}</span>
+          </div>
+        )}
+
         <NotificationBell viewAllHref={notificationsHref} />
 
         <HeaderUserMenu
           initials={getInitials(user.fullName)}
-          fullName={user.fullName || "Dr. Anjali Joshi"}
+          fullName={user.fullName || (isCoordinator ? "Cell Coordinator" : "College Administrator")}
           subtitle={getRoleLabel(user.role)}
           email={user.email}
           menuItems={[

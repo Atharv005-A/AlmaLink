@@ -13,7 +13,6 @@ import {
   BarChart3,
   FileText,
   Bell,
-  ShieldCheck,
   BookOpen,
   FolderGit2,
   ListOrdered,
@@ -40,19 +39,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
     ? storedUser.role === "CELL_COORDINATOR"
     : window.location.pathname.startsWith("/coordinator");
 
-  const user =
-    storedUser ??
-    (isCoordinator
-      ? {
-          fullName: "Prof. Meera Kulkarni",
-          email: "meera.tech@imcc.mespune.in",
-          role: "CELL_COORDINATOR",
-        }
-      : {
-          fullName: "Dr. Anjali Joshi",
-          email: "admin@imcc.mespune.in",
-          role: "COLLEGE_ADMIN",
-        });
+  const user = storedUser ?? {
+    fullName: isCoordinator ? "Cell Coordinator" : "College Administrator",
+    email: "",
+    role: isCoordinator ? "CELL_COORDINATOR" : "COLLEGE_ADMIN",
+  };
 
   // Navigation Items customized by role (Figma Frame 3314:45305 & 3314:46128)
   const navItems = isCoordinator
@@ -115,20 +106,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
           icon: CheckCircle2,
         },
         { id: "alumni", label: "Alumni directory", href: "/admin/alumni", icon: Users },
-        { id: "activities", label: "Activities", href: "/admin/activities", icon: Calendar },
-        {
-          id: "invitations",
-          label: "Invitations",
-          href: "/admin/invitations",
-          icon: Mail,
-        },
-        {
-          id: "participation",
-          label: "Attendance & Points",
-          href: "/admin/participation",
-          icon: CheckCircle2,
-        },
-        { id: "approvals", label: "Approvals", href: "/admin/verifications", icon: ShieldCheck },
         { id: "leaderboard", label: "Leaderboard", href: "/admin/leaderboard", icon: ListOrdered },
         { id: "awards", label: "Awards", href: "/admin/awards", icon: Award },
         { id: "reports", label: "Reports", href: "/admin/reports", icon: BarChart3 },
@@ -139,7 +116,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
       ];
 
   const getInitials = (name?: string) => {
-    if (!name) return isCoordinator ? "MK" : "AJ";
+    if (!name) return isCoordinator ? "CC" : "AD";
     const parts = name.trim().split(/\s+/).filter(Boolean);
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     const cleanParts = parts.filter(
@@ -215,7 +192,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ activeNav = "dashboa
           </div>
           <div className="min-w-0 leading-tight">
             <p className="text-xs font-semibold text-white truncate">
-              {user.fullName || (isCoordinator ? "Prof. Meera Kulkarni" : "Dr. Anjali Joshi")}
+              {user.fullName || (isCoordinator ? "Cell Coordinator" : "College Administrator")}
             </p>
             <p className="text-[10px] text-[#71778A] truncate mt-0.5">{getRoleLabel(user.role)}</p>
           </div>

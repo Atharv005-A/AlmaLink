@@ -15,6 +15,7 @@ import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { useLeaderboard, LeaderboardEntryDTO } from "@/api/awards.api";
 import { useCells } from "@/api/staff-cells.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import {
   Trophy,
   Award,
@@ -38,17 +39,17 @@ export const LeaderboardPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedAlumnus, setSelectedAlumnus] = useState<LeaderboardEntryDTO | null>(null);
 
-  // Check current user role
-  let isCoordinator = false;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) {
-      const u = JSON.parse(raw);
-      isCoordinator = u.role === "CELL_COORDINATOR";
-    }
-  } catch {}
+  const currentUser = getStoredUser();
+  const isCoordinator = currentUser?.role === "CELL_COORDINATOR";
 
-  const { data: cellsList = [] } = useCells();
+  const { data: cellsList = [] } = useCells(!isCoordinator);
+  const filterCells = useMemo(() => {
+    if (!isCoordinator) return cellsList;
+    if (currentUser?.cellId && currentUser?.cellName) {
+      return [{ cellId: currentUser.cellId, name: currentUser.cellName }];
+    }
+    return [];
+  }, [isCoordinator, cellsList, currentUser?.cellId, currentUser?.cellName]);
   const cellIdParam = selectedCellId === "ALL" ? undefined : selectedCellId;
   const batchParam = batchFilter !== "ALL" ? parseInt(batchFilter, 10) : undefined;
 
@@ -200,7 +201,7 @@ export const LeaderboardPage: React.FC = () => {
                 >
                   All Cells
                 </button>
-                {cellsList.map((cell) => (
+                {filterCells.map((cell) => (
                   <button
                     key={cell.cellId}
                     onClick={() => setSelectedCellId(cell.cellId)}

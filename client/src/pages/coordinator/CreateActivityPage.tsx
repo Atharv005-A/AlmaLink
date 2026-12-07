@@ -33,7 +33,7 @@ import { AdminHeader } from "@/components/layout/AdminHeader";
 
 import { createActivitySchema, CreateActivityInput } from "@almalink/shared";
 import { useCreateActivity, useActivityCategories } from "@/api/activities.api";
-import { useCells } from "@/api/staff-cells.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { cn } from "@/lib/utils";
 
 // ─── Expertise Tag Input (chip-style) ─────────────────────────────────────────
@@ -142,26 +142,16 @@ const inputClass = cn(
 export const CreateActivityPage: React.FC = () => {
   const navigate = useNavigate();
 
-  // ── Fetch real activity categories & cells ──
+  // ── Fetch real activity categories ──
   const { data: categories = [], isLoading: loadingCategories } = useActivityCategories();
-  const { data: cellsList = [] } = useCells();
 
   // ── Mutation hook for creating the activity ──
   const { mutate: createActivity, isPending: isCreating } = useCreateActivity();
 
-  // ── Role & Path Context ──
-  let user: { role?: string; cellId?: number | null; cellName?: string | null } | null = null;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {}
-  const isCoordinator = user
-    ? user.role === "CELL_COORDINATOR"
-    : window.location.pathname.startsWith("/coordinator");
-  const basePath = isCoordinator ? "/coordinator" : "/admin";
-  const resolvedCellId = user?.cellId || cellsList[0]?.cellId || 1;
-  const resolvedCellName =
-    cellsList.find((c) => c.cellId === resolvedCellId)?.name || user?.cellName || "Assigned Cell";
+  // ── Session & Cell Context ──
+  const user = getStoredUser();
+  const resolvedCellId = user?.cellId ?? 0;
+  const resolvedCellName = user?.cellName || "Assigned Cell";
 
   // ── React Hook Form setup with Zod validation ──
   // zodResolver connects Zod schema to React Hook Form automatically
@@ -184,8 +174,8 @@ export const CreateActivityPage: React.FC = () => {
   const onSubmit = (data: CreateActivityInput) => {
     createActivity(data, {
       onSuccess: () => {
-        // After creation, go back to the activities list
-        navigate(`${basePath}/activities`);
+        // After creation, go back to the coordinator activities list
+        navigate("/coordinator/activities");
       },
     });
   };
@@ -199,8 +189,8 @@ export const CreateActivityPage: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         <AdminHeader
           breadcrumbs={[
-            { label: "Workspace", href: `${basePath}/dashboard` },
-            { label: "Activities", href: `${basePath}/activities` },
+            { label: "Workspace", href: "/coordinator/dashboard" },
+            { label: "Activities", href: "/coordinator/activities" },
             { label: "Add New Event" },
           ]}
         />

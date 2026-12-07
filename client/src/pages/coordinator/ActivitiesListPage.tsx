@@ -33,18 +33,12 @@ import {
   ExternalLink,
   Award,
   Sparkles,
-  RefreshCw,
   Mail,
   CheckCircle2,
 } from "lucide-react";
 
-import {
-  useActivities,
-  useUpdateActivityStatus,
-  useDeleteActivity,
-  INITIAL_IMCC_ACTIVITIES,
-} from "@/api/activities.api";
-import { useCells } from "@/api/staff-cells.api";
+import { useActivities, useUpdateActivityStatus, useDeleteActivity } from "@/api/activities.api";
+import { getStoredUser } from "@/lib/auth-storage";
 import { ActivityStatusBadge } from "@/components/modules/activities/ActivityStatusBadge";
 import { ActivityCard } from "@/components/modules/activities/ActivityCard";
 import { cn } from "@/lib/utils";
@@ -85,28 +79,9 @@ function formatFullDateTime(isoString: string): string {
 export const ActivitiesListPage: React.FC = () => {
   const navigate = useNavigate();
 
-  // Retrieve user session dynamically to stay in correct workspace & cell scope
-  let user: {
-    role?: string;
-    cellId?: number | null;
-    cellName?: string | null;
-    fullName?: string;
-  } | null = null;
-  try {
-    const raw = localStorage.getItem("almalink_user");
-    if (raw) user = JSON.parse(raw);
-  } catch {}
-  const isCoordinator = user
-    ? user.role === "CELL_COORDINATOR"
-    : window.location.pathname.startsWith("/coordinator");
-  const basePath = isCoordinator ? "/coordinator" : "/admin";
-
-  const { data: cellsList = [] } = useCells();
-  const activeCellId = isCoordinator ? user?.cellId || undefined : undefined;
-  const currentCell = cellsList.find((c) => c.cellId === user?.cellId);
-  const cellLabel = isCoordinator
-    ? currentCell?.name || user?.cellName || "Assigned Cell"
-    : "All College Cells";
+  const user = getStoredUser();
+  const activeCellId = user?.cellId ?? undefined;
+  const cellLabel = user?.cellName || "Assigned Cell";
 
   // Track which status tab is active (undefined = "All")
   const [activeStatus, setActiveStatus] = useState<ActivityStatus | undefined>(undefined);
@@ -150,7 +125,6 @@ export const ActivitiesListPage: React.FC = () => {
   const getNextAction = (
     status: ActivityStatus
   ): { label: string; next: ActivityStatus } | null => {
-    if (!isCoordinator) return null;
     if (status === ActivityStatus.DRAFT)
       return { label: "Publish", next: ActivityStatus.PUBLISHED };
     if (status === ActivityStatus.PUBLISHED)
@@ -158,14 +132,6 @@ export const ActivitiesListPage: React.FC = () => {
     if (status === ActivityStatus.ONGOING)
       return { label: "Mark Completed", next: ActivityStatus.COMPLETED };
     return null;
-  };
-
-  // Reset to initial IMCC demo activities helper
-  const handleResetDemoData = () => {
-    if (window.confirm("Restore original MES IMCC Pune demo events?")) {
-      localStorage.setItem("almalink_activities_store", JSON.stringify(INITIAL_IMCC_ACTIVITIES));
-      window.location.reload();
-    }
   };
 
   return (
@@ -179,7 +145,7 @@ export const ActivitiesListPage: React.FC = () => {
           breadcrumbs={[
             {
               label: "Workspace",
-              href: isCoordinator ? "/coordinator/dashboard" : "/admin/dashboard",
+              href: "/coordinator/dashboard",
             },
             { label: "Activities & Events" },
           ]}
@@ -207,33 +173,18 @@ export const ActivitiesListPage: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                {/* Quick Demo Reset Button */}
                 <button
-                  onClick={handleResetDemoData}
-                  title="Reset to default IMCC demo events"
-                  className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
+                  onClick={() => navigate("/coordinator/activities/create")}
+                  className={cn(
+                    "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl",
+                    "bg-brand-iris text-white text-sm font-semibold",
+                    "hover:bg-brand-iris/90 active:scale-95 transition-all",
+                    "shadow-sm shadow-brand-iris/30"
+                  )}
                 >
-                  <RefreshCw className="h-4 w-4" />
+                  <Plus className="h-4 w-4" />
+                  Add Event
                 </button>
-
-                {/*
-                 * "Add Event" button — ONLY rendered for CELL_COORDINATOR role.
-                 * College Admins and Alumni will never see this button.
-                 */}
-                {isCoordinator && (
-                  <button
-                    onClick={() => navigate(`${basePath}/activities/create`)}
-                    className={cn(
-                      "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl",
-                      "bg-brand-iris text-white text-sm font-semibold",
-                      "hover:bg-brand-iris/90 active:scale-95 transition-all",
-                      "shadow-sm shadow-brand-iris/30"
-                    )}
-                  >
-                    <Plus className="h-4 w-4" />
-                    Add Event
-                  </button>
-                )}
               </div>
             </div>
 
@@ -296,19 +247,16 @@ export const ActivitiesListPage: React.FC = () => {
                   {activeStatus ? `No ${activeStatus.toLowerCase()} events` : "No events yet"}
                 </h3>
                 <p className="text-sm text-slate-500 max-w-xs mt-1">
-                  {isCoordinator
-                    ? "Create your first activity to start inviting alumni for guest lectures, hackathons, and more."
-                    : "No events have been created for this cell yet."}
+                  Create your first activity to start inviting alumni for guest lectures,
+                  hackathons, and more.
                 </p>
-                {isCoordinator && (
-                  <button
-                    onClick={() => navigate(`${basePath}/activities/create`)}
-                    className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-iris text-white text-sm font-semibold hover:bg-brand-iris/90 transition-colors"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Add First Event
-                  </button>
-                )}
+                <button
+                  onClick={() => navigate("/coordinator/activities/create")}
+                  className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-iris text-white text-sm font-semibold hover:bg-brand-iris/90 transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add First Event
+                </button>
               </div>
             )}
 
@@ -319,7 +267,7 @@ export const ActivitiesListPage: React.FC = () => {
                   <ActivityCard
                     key={activity.activityId}
                     activity={activity}
-                    isCoordinator={isCoordinator}
+                    isCoordinator={true}
                     onView={(id) => {
                       const match = activities.find((a) => a.activityId === id);
                       if (match) setSelectedActivity(match);
@@ -445,7 +393,7 @@ export const ActivitiesListPage: React.FC = () => {
                                   <button
                                     onClick={() =>
                                       navigate(
-                                        `${basePath}/activities/${activity.activityId}/invite`
+                                        `/coordinator/activities/${activity.activityId}/invite`
                                       )
                                     }
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors"
@@ -457,7 +405,7 @@ export const ActivitiesListPage: React.FC = () => {
                                   <button
                                     onClick={() =>
                                       navigate(
-                                        `${basePath}/activities/${activity.activityId}/invitations`
+                                        `/coordinator/activities/${activity.activityId}/invitations`
                                       )
                                     }
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors"
@@ -469,7 +417,7 @@ export const ActivitiesListPage: React.FC = () => {
                                   <button
                                     onClick={() =>
                                       navigate(
-                                        `${basePath}/activities/${activity.activityId}/participation`
+                                        `/coordinator/activities/${activity.activityId}/participation`
                                       )
                                     }
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-brand-iris hover:bg-indigo-100 border border-brand-iris/20 transition-colors"
@@ -481,8 +429,8 @@ export const ActivitiesListPage: React.FC = () => {
                                 </>
                               )}
 
-                              {/* Lifecycle transition button — Coordinator only */}
-                              {isCoordinator && nextAction && (
+                              {/* Lifecycle transition button */}
+                              {nextAction && (
                                 <button
                                   onClick={() =>
                                     handleStatusChange(activity.activityId, nextAction.next)
@@ -498,8 +446,8 @@ export const ActivitiesListPage: React.FC = () => {
                                 </button>
                               )}
 
-                              {/* Delete — Coordinator, DRAFT only */}
-                              {isCoordinator && activity.status === ActivityStatus.DRAFT && (
+                              {/* Delete — DRAFT only */}
+                              {activity.status === ActivityStatus.DRAFT && (
                                 <button
                                   onClick={() => handleDelete(activity.activityId)}
                                   disabled={isDeleting}
@@ -667,7 +615,7 @@ export const ActivitiesListPage: React.FC = () => {
                         onClick={() => {
                           const id = selectedActivity.activityId;
                           setSelectedActivity(null);
-                          navigate(`${basePath}/activities/${id}/invite`);
+                          navigate(`/coordinator/activities/${id}/invite`);
                         }}
                         className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-semibold transition-colors shadow-sm"
                       >
@@ -678,7 +626,7 @@ export const ActivitiesListPage: React.FC = () => {
                         onClick={() => {
                           const id = selectedActivity.activityId;
                           setSelectedActivity(null);
-                          navigate(`${basePath}/activities/${id}/invitations`);
+                          navigate(`/coordinator/activities/${id}/invitations`);
                         }}
                         className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-xl bg-blue-600 text-white hover:bg-blue-700 font-semibold transition-colors shadow-sm"
                       >
@@ -689,7 +637,7 @@ export const ActivitiesListPage: React.FC = () => {
                         onClick={() => {
                           const id = selectedActivity.activityId;
                           setSelectedActivity(null);
-                          navigate(`${basePath}/activities/${id}/participation`);
+                          navigate(`/coordinator/activities/${id}/participation`);
                         }}
                         className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-xl bg-brand-iris text-white hover:bg-brand-iris/90 font-semibold transition-colors shadow-sm"
                       >
@@ -699,7 +647,7 @@ export const ActivitiesListPage: React.FC = () => {
                     </>
                   )}
 
-                  {isCoordinator && getNextAction(selectedActivity.status as ActivityStatus) && (
+                  {getNextAction(selectedActivity.status as ActivityStatus) && (
                     <button
                       onClick={() => {
                         const next = getNextAction(selectedActivity.status as ActivityStatus)!;
