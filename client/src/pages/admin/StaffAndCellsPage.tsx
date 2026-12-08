@@ -1,18 +1,9 @@
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {
-  Plus,
-  Search,
-  CheckCircle2,
-  Mail,
-  Loader2,
-  UserCog,
-  AlertCircle,
-  X,
-  Trash2,
-} from "lucide-react";
+import { Plus, Search, CheckCircle2, Mail, UserCog, AlertCircle, X, Trash2 } from "lucide-react";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import {
   useCells,
   useStaffList,
@@ -479,10 +470,12 @@ export const StaffAndCellsPage: React.FC = () => {
                 </div>
 
                 {cellsLoading ? (
-                  <div className="p-12 text-center text-slate-400 flex items-center justify-center gap-2">
-                    <Loader2 className="h-5 w-5 animate-spin text-[#5D5FEF]" />
-                    <span>Loading college cells...</span>
-                  </div>
+                  <TableSkeleton
+                    rows={4}
+                    columns={4}
+                    showAvatar={false}
+                    label="Loading college engagement cells"
+                  />
                 ) : !cellsData || cellsData.length === 0 ? (
                   <div className="p-12 text-center text-xs text-slate-400">
                     No college engagement cells configured yet.
@@ -781,10 +774,12 @@ export const StaffAndCellsPage: React.FC = () => {
                 </div>
 
                 {staffLoading ? (
-                  <div className="p-12 text-center text-slate-400 flex items-center justify-center gap-2">
-                    <Loader2 className="h-5 w-5 animate-spin text-[#5D5FEF]" />
-                    <span>Loading staff directory...</span>
-                  </div>
+                  <TableSkeleton
+                    rows={5}
+                    columns={5}
+                    showAvatar={true}
+                    label="Loading college staff directory"
+                  />
                 ) : !staffData || staffData.length === 0 ? (
                   <div className="p-12 text-center text-xs text-slate-400">
                     No staff accounts match the active filters.

@@ -5,6 +5,25 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Extracts a human-readable error message from API errors or generic thrown values.
+ */
+export function getErrorMessage(
+  error: unknown,
+  fallback = "An unexpected error occurred."
+): string {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+  if (typeof error === "object" && error !== null && "response" in error) {
+    const response = (error as { response?: { data?: { message?: unknown } } }).response;
+    if (typeof response?.data?.message === "string" && response.data.message.trim()) {
+      return response.data.message;
+    }
+  }
+  return fallback;
+}
+
 export type NotificationDateGroup = "Today" | "Yesterday" | "Earlier";
 
 /**

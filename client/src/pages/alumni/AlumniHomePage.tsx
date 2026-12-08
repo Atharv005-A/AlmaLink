@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlumniSidebar } from "@/components/layout/AlumniSidebar";
 import { AlumniHeader } from "@/components/layout/AlumniHeader";
+import { MetricCardsSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { authApi } from "@/api/auth.api";
 import { useAlumniDashboard } from "@/api/alumni.api";
 import { getStoredUser } from "@/lib/auth-storage";
@@ -15,7 +16,7 @@ export const AlumniHomePage: React.FC = () => {
     graduationYear?: number | null;
   } | null>(() => getStoredUser());
 
-  const { data: dashboard } = useAlumniDashboard();
+  const { data: dashboard, isLoading: dashboardLoading } = useAlumniDashboard();
 
   useEffect(() => {
     authApi
@@ -43,6 +44,33 @@ export const AlumniHomePage: React.FC = () => {
   const totalCalculatedPoints = historyItems
     .filter((h) => h.status === "Approved")
     .reduce((sum, h) => sum + h.points, 0);
+
+  const formatContributionDate = (dateValue: string) =>
+    new Date(dateValue).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+
+  const renderApprovedStatusBadge = (status: string) => (
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+      <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+      {status}
+    </span>
+  );
+
+  const renderPendingStatusBadge = (isRejected: boolean) =>
+    isRejected ? (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+        <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+        Rejected
+      </span>
+    ) : (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+        <Clock className="h-3 w-3 text-amber-600" />
+        Pending
+      </span>
+    );
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex">
@@ -88,28 +116,36 @@ export const AlumniHomePage: React.FC = () => {
           </div>
 
           {/* 3 Metric Cards Grid (Figma 3314:47367) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
-            {/* Card 1 */}
-            <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
-              <p className="text-xs text-slate-500 font-medium">My approved contributions</p>
-              <p className="text-3xl font-bold text-slate-900 mt-2">{approvedContributions}</p>
-              <p className="text-[11px] text-slate-400 mt-2">Academic year 2026–27</p>
-            </div>
+          {dashboardLoading ? (
+            <MetricCardsSkeleton
+              count={3}
+              columnsClassName="grid-cols-1 sm:grid-cols-3 sm:gap-5"
+              label="Loading personal contribution metrics"
+            />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+              {/* Card 1 */}
+              <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
+                <p className="text-xs text-slate-500 font-medium">My approved contributions</p>
+                <p className="text-3xl font-bold text-slate-900 mt-2">{approvedContributions}</p>
+                <p className="text-[11px] text-slate-400 mt-2">Academic year 2026–27</p>
+              </div>
 
-            {/* Card 2 */}
-            <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
-              <p className="text-xs text-slate-500 font-medium">My approved points</p>
-              <p className="text-3xl font-bold text-slate-900 mt-2">{approvedPoints}</p>
-              <p className="text-[11px] text-slate-400 mt-2">Only your own records are visible</p>
-            </div>
+              {/* Card 2 */}
+              <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
+                <p className="text-xs text-slate-500 font-medium">My approved points</p>
+                <p className="text-3xl font-bold text-slate-900 mt-2">{approvedPoints}</p>
+                <p className="text-[11px] text-slate-400 mt-2">Only your own records are visible</p>
+              </div>
 
-            {/* Card 3 */}
-            <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
-              <p className="text-xs text-slate-500 font-medium">My pending records</p>
-              <p className="text-3xl font-bold text-slate-900 mt-2">{pendingCount}</p>
-              <p className="text-[11px] text-slate-400 mt-2">Not counted until approved</p>
+              {/* Card 3 */}
+              <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
+                <p className="text-xs text-slate-500 font-medium">My pending records</p>
+                <p className="text-3xl font-bold text-slate-900 mt-2">{pendingCount}</p>
+                <p className="text-[11px] text-slate-400 mt-2">Not counted until approved</p>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* 2-Column Split: Next Campus Visit & Invitation Waiting */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -232,53 +268,88 @@ export const AlumniHomePage: React.FC = () => {
               </p>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-700">
-                <thead className="bg-slate-50/80 border-b border-slate-100 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-                  <tr>
-                    <th className="py-3 px-5">Date</th>
-                    <th className="py-3 px-5">Activity</th>
-                    <th className="py-3 px-5">Contribution / cell</th>
-                    <th className="py-3 px-5">My points</th>
-                    <th className="py-3 px-5">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {historyItems.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
-                        No approved contributions recorded yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    historyItems.map((item, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
-                        <td className="py-3.5 px-5 text-slate-600 whitespace-nowrap">
-                          {new Date(item.date).toLocaleDateString("en-IN", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </td>
-                        <td className="py-3.5 px-5 font-semibold text-slate-900">
+            {dashboardLoading ? (
+              <TableSkeleton
+                rows={3}
+                columns={5}
+                showAvatar={false}
+                label="Loading contribution history"
+              />
+            ) : historyItems.length === 0 ? (
+              <div className="py-8 text-center text-slate-400 text-xs">
+                No approved contributions recorded yet.
+              </div>
+            ) : (
+              <>
+                {/* Mobile Cards (< 768px) */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {historyItems.map((item, idx) => (
+                    <div key={idx} className="p-4 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-semibold text-slate-900 leading-snug">
                           {item.activityTitle}
-                        </td>
-                        <td className="py-3.5 px-5 text-slate-600">
-                          {item.categoryName} · {item.cellName}
-                        </td>
-                        <td className="py-3.5 px-5 font-bold text-slate-900">{item.points}</td>
-                        <td className="py-3.5 px-5">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                            {item.status}
-                          </span>
-                        </td>
+                        </p>
+                        {renderApprovedStatusBadge(item.status)}
+                      </div>
+                      <p className="text-xs text-slate-600">
+                        {item.categoryName} · {item.cellName}
+                      </p>
+                      <div className="flex items-center justify-between text-xs pt-0.5">
+                        <span className="text-slate-500">{formatContributionDate(item.date)}</span>
+                        <span className="font-bold text-slate-900">{item.points} pts</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table (>= 768px) */}
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="My contribution history table"
+                  className="hidden md:block overflow-x-auto focus:outline-none focus:ring-2 focus:ring-[#5D5FEF]/30"
+                >
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-slate-50/80 border-b border-slate-100 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
+                      <tr>
+                        <th scope="col" className="py-3 px-5">
+                          Date
+                        </th>
+                        <th scope="col" className="py-3 px-5">
+                          Activity
+                        </th>
+                        <th scope="col" className="py-3 px-5">
+                          Contribution / cell
+                        </th>
+                        <th scope="col" className="py-3 px-5">
+                          My points
+                        </th>
+                        <th scope="col" className="py-3 px-5">
+                          Status
+                        </th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-medium">
+                      {historyItems.map((item, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
+                          <td className="py-3.5 px-5 text-slate-600 whitespace-nowrap">
+                            {formatContributionDate(item.date)}
+                          </td>
+                          <td className="py-3.5 px-5 font-semibold text-slate-900">
+                            {item.activityTitle}
+                          </td>
+                          <td className="py-3.5 px-5 text-slate-600">
+                            {item.categoryName} · {item.cellName}
+                          </td>
+                          <td className="py-3.5 px-5 font-bold text-slate-900">{item.points}</td>
+                          <td className="py-3.5 px-5">{renderApprovedStatusBadge(item.status)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
 
             <div className="p-4 sm:px-6 bg-slate-50/60 border-t border-slate-100 text-xs font-semibold text-slate-700">
               My approved total: {totalCalculatedPoints} points
@@ -291,63 +362,96 @@ export const AlumniHomePage: React.FC = () => {
               <h2 className="text-base font-bold text-slate-900">Pending & other records</h2>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-700">
-                <thead className="bg-slate-50/80 border-b border-slate-100 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-                  <tr>
-                    <th className="py-3 px-5">Date</th>
-                    <th className="py-3 px-5">Activity</th>
-                    <th className="py-3 px-5">Record detail</th>
-                    <th className="py-3 px-5">Counted</th>
-                    <th className="py-3 px-5">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {pendingItems.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
-                        No pending participation records right now.
-                      </td>
-                    </tr>
-                  ) : (
-                    pendingItems.map((item, idx) => {
-                      const isRejected = item.status === "Rejected";
-                      return (
-                        <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
-                          <td className="py-3.5 px-5 text-slate-600 whitespace-nowrap">
-                            {new Date(item.date).toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}
-                          </td>
-                          <td className="py-3.5 px-5 font-semibold text-slate-900">
+            {dashboardLoading ? (
+              <TableSkeleton
+                rows={2}
+                columns={5}
+                showAvatar={false}
+                label="Loading pending records"
+              />
+            ) : pendingItems.length === 0 ? (
+              <div className="py-8 text-center text-slate-400 text-xs">
+                No pending participation records right now.
+              </div>
+            ) : (
+              <>
+                {/* Mobile Cards (< 768px) */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {pendingItems.map((item, idx) => {
+                    const isRejected = item.status === "Rejected";
+                    return (
+                      <div key={idx} className="p-4 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-slate-900 leading-snug">
                             {item.activityTitle}
-                          </td>
-                          <td className="py-3.5 px-5 text-slate-600">
-                            {item.categoryName} · {item.cellName}
-                          </td>
-                          <td className="py-3.5 px-5 font-bold text-slate-900">{item.points}</td>
-                          <td className="py-3.5 px-5">
-                            {isRejected ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                                <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-                                Rejected
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                <Clock className="h-3 w-3 text-amber-600" />
-                                Pending
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                          </p>
+                          {renderPendingStatusBadge(isRejected)}
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          {item.categoryName} · {item.cellName}
+                        </p>
+                        <div className="flex items-center justify-between text-xs pt-0.5">
+                          <span className="text-slate-500">
+                            {formatContributionDate(item.date)}
+                          </span>
+                          <span className="font-bold text-slate-900">Counted: {item.points}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table (>= 768px) */}
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Pending and other participation records table"
+                  className="hidden md:block overflow-x-auto focus:outline-none focus:ring-2 focus:ring-[#5D5FEF]/30"
+                >
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-slate-50/80 border-b border-slate-100 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
+                      <tr>
+                        <th scope="col" className="py-3 px-5">
+                          Date
+                        </th>
+                        <th scope="col" className="py-3 px-5">
+                          Activity
+                        </th>
+                        <th scope="col" className="py-3 px-5">
+                          Record detail
+                        </th>
+                        <th scope="col" className="py-3 px-5">
+                          Counted
+                        </th>
+                        <th scope="col" className="py-3 px-5">
+                          Status
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-medium">
+                      {pendingItems.map((item, idx) => {
+                        const isRejected = item.status === "Rejected";
+                        return (
+                          <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
+                            <td className="py-3.5 px-5 text-slate-600 whitespace-nowrap">
+                              {formatContributionDate(item.date)}
+                            </td>
+                            <td className="py-3.5 px-5 font-semibold text-slate-900">
+                              {item.activityTitle}
+                            </td>
+                            <td className="py-3.5 px-5 text-slate-600">
+                              {item.categoryName} · {item.cellName}
+                            </td>
+                            <td className="py-3.5 px-5 font-bold text-slate-900">{item.points}</td>
+                            <td className="py-3.5 px-5">{renderPendingStatusBadge(isRejected)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
 
             {/* Note banner under pending table */}
             <div className="p-4 sm:p-5 bg-[#EEF2FF] border-t border-[#E0E7FF] text-xs">

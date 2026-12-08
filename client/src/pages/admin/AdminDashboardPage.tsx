@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
+import { MetricCardsSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { useVerificationQueue, VerificationQueueStats } from "@/api/verifications.api";
 import { useActivities } from "@/api/activities.api";
 import { useCells } from "@/api/staff-cells.api";
@@ -42,7 +43,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [exportingReport, setExportingReport] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const { data: verifiedQueueData } = useVerificationQueue({
+  const { data: verifiedQueueData, isLoading: verifiedLoading } = useVerificationQueue({
     status: "VERIFIED",
     page: 1,
     limit: 5,
@@ -50,12 +51,13 @@ export const AdminDashboardPage: React.FC = () => {
   const stats = verifiedQueueData?.stats ?? DEFAULT_QUEUE_STATS;
   const recentVerifiedAlumni = verifiedQueueData?.requests ?? [];
 
-  const { data: activities = [] } = useActivities();
+  const { data: activities = [], isLoading: activitiesLoading } = useActivities();
   const { data: cellsList = [] } = useCells();
-  const { data: reportsSummaryRes } = useQuery({
+  const { data: reportsSummaryRes, isLoading: reportsLoading } = useQuery({
     queryKey: ["reports-summary"],
     queryFn: () => reportsApi.getSummary(),
   });
+  const isInitialDashboardLoading = verifiedLoading || activitiesLoading || reportsLoading;
 
   const reportsSummary = reportsSummaryRes?.data;
   const engagedAlumniCount = reportsSummary?.alumni?.engaged ?? 0;
@@ -191,79 +193,85 @@ export const AdminDashboardPage: React.FC = () => {
           )}
 
           {/* 4 Metric Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Card 1: Verified Alumni */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  <span>Verified alumni</span>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+          {isInitialDashboardLoading ? (
+            <MetricCardsSkeleton count={4} label="Loading dashboard summary metrics" />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Card 1: Verified Alumni */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <span>Verified alumni</span>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  </div>
+                  <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
+                    {stats.verifiedCount}
+                  </p>
                 </div>
-                <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
-                  {stats.verifiedCount}
+                <p className="text-xs font-medium text-emerald-700 mt-3">
+                  {stats.verifiedThisMonthCount > 0
+                    ? `+${stats.verifiedThisMonthCount} verified this month`
+                    : "0 verified this month"}
                 </p>
               </div>
-              <p className="text-xs font-medium text-emerald-700 mt-3">
-                {stats.verifiedThisMonthCount > 0
-                  ? `+${stats.verifiedThisMonthCount} verified this month`
-                  : "0 verified this month"}
-              </p>
-            </div>
 
-            {/* Card 2: Pending Verifications */}
-            <Link
-              to="/admin/verifications"
-              className="group bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between hover:border-amber-300 transition-colors"
-            >
-              <div>
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  <span>Pending verifications</span>
-                  <Clock className="h-4 w-4 text-amber-500" />
+              {/* Card 2: Pending Verifications */}
+              <Link
+                to="/admin/verifications"
+                className="group bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between hover:border-amber-300 transition-colors"
+              >
+                <div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <span>Pending verifications</span>
+                    <Clock className="h-4 w-4 text-amber-500" />
+                  </div>
+                  <p className="text-3xl font-bold text-slate-900 mt-2 font-mono group-hover:text-amber-600 transition-colors">
+                    {stats.awaitingReviewCount}
+                  </p>
                 </div>
-                <p className="text-3xl font-bold text-slate-900 mt-2 font-mono group-hover:text-amber-600 transition-colors">
-                  {stats.awaitingReviewCount}
-                </p>
-              </div>
-              <div className="flex items-center justify-between mt-3 text-xs">
-                <span className="font-medium text-amber-700">
-                  {stats.changesRequestedCount > 0
-                    ? `${stats.changesRequestedCount} need follow-up`
-                    : "0 need follow-up"}
-                </span>
-                <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </Link>
+                <div className="flex items-center justify-between mt-3 text-xs">
+                  <span className="font-medium text-amber-700">
+                    {stats.changesRequestedCount > 0
+                      ? `${stats.changesRequestedCount} need follow-up`
+                      : "0 need follow-up"}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </Link>
 
-            {/* Card 3: Campus Activities Summary (Read-only overview) */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  <span>Upcoming activities</span>
-                  <Calendar className="h-4 w-4 text-[#5D5FEF]" />
+              {/* Card 3: Campus Activities Summary (Read-only overview) */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <span>Upcoming activities</span>
+                    <Calendar className="h-4 w-4 text-[#5D5FEF]" />
+                  </div>
+                  <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
+                    {activities.length}
+                  </p>
                 </div>
-                <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
-                  {activities.length}
-                </p>
+                <div className="flex items-center justify-between mt-3 text-xs">
+                  <span className="font-medium text-slate-500">Managed by cell coordinators</span>
+                </div>
               </div>
-              <div className="flex items-center justify-between mt-3 text-xs">
-                <span className="font-medium text-slate-500">Managed by cell coordinators</span>
+
+              {/* Card 4: Engaged Alumni */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <span>Engaged alumni</span>
+                    <Users className="h-4 w-4 text-blue-500" />
+                  </div>
+                  <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
+                    {engagedAlumniCount}
+                  </p>
+                </div>
+                <p className="text-xs font-medium text-slate-500 mt-3">
+                  Unique alumni contributors
+                </p>
               </div>
             </div>
-
-            {/* Card 4: Engaged Alumni */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  <span>Engaged alumni</span>
-                  <Users className="h-4 w-4 text-blue-500" />
-                </div>
-                <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
-                  {engagedAlumniCount}
-                </p>
-              </div>
-              <p className="text-xs font-medium text-slate-500 mt-3">Unique alumni contributors</p>
-            </div>
-          </div>
+          )}
 
           {/* Row 2: Analytics & Status Breakdown Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -501,7 +509,14 @@ export const AdminDashboardPage: React.FC = () => {
                 </Link>
               </div>
 
-              {activities.length === 0 ? (
+              {activitiesLoading ? (
+                <TableSkeleton
+                  rows={3}
+                  columns={4}
+                  showAvatar={false}
+                  label="Loading campus activities"
+                />
+              ) : activities.length === 0 ? (
                 <div className="py-8 text-center flex flex-col items-center justify-center">
                   <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
                     <Calendar className="h-5 w-5" />
@@ -515,37 +530,85 @@ export const AdminDashboardPage: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                  <table className="w-full text-left text-sm border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                        <th className="py-2.5 px-4">Activity</th>
-                        <th className="py-2.5 px-4">Cell</th>
-                        <th className="py-2.5 px-4">When</th>
-                        <th className="py-2.5 px-4 text-right">Alumni responses</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-medium text-xs">
-                      {activities.slice(0, 5).map((act) => (
-                        <tr key={act.activityId}>
-                          <td className="py-3 px-4 font-semibold text-slate-900">{act.title}</td>
-                          <td className="py-3 px-4 text-slate-600">{act.cellName || "General"}</td>
-                          <td className="py-3 px-4 text-slate-500">
+                <>
+                  {/* Mobile Cards (< 768px) */}
+                  <div className="md:hidden space-y-2.5">
+                    {activities.slice(0, 5).map((act) => (
+                      <div
+                        key={act.activityId}
+                        className="border border-slate-200 rounded-xl p-3.5 bg-slate-50/40 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-slate-900 leading-snug">
+                            {act.title}
+                          </p>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                            {act.acceptedCount || 0} / {act.invitedCount || 0} accepted
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span>{act.cellName || "General"}</span>
+                          <span>
                             {act.startAt
                               ? new Date(act.startAt).toLocaleDateString("en-IN", {
                                   day: "numeric",
                                   month: "short",
                                 })
                               : "TBD"}
-                          </td>
-                          <td className="py-3 px-4 text-right font-semibold text-emerald-700">
-                            {act.acceptedCount || 0} accepted / {act.invitedCount || 0} sent
-                          </td>
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Table (>= 768px) */}
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Coming up on campus table"
+                    className="hidden md:block overflow-x-auto border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5D5FEF]/30"
+                  >
+                    <table className="w-full text-left text-sm border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                          <th scope="col" className="py-2.5 px-4">
+                            Activity
+                          </th>
+                          <th scope="col" className="py-2.5 px-4">
+                            Cell
+                          </th>
+                          <th scope="col" className="py-2.5 px-4">
+                            When
+                          </th>
+                          <th scope="col" className="py-2.5 px-4 text-right">
+                            Alumni responses
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-medium text-xs">
+                        {activities.slice(0, 5).map((act) => (
+                          <tr key={act.activityId}>
+                            <td className="py-3 px-4 font-semibold text-slate-900">{act.title}</td>
+                            <td className="py-3 px-4 text-slate-600">
+                              {act.cellName || "General"}
+                            </td>
+                            <td className="py-3 px-4 text-slate-500">
+                              {act.startAt
+                                ? new Date(act.startAt).toLocaleDateString("en-IN", {
+                                    day: "numeric",
+                                    month: "short",
+                                  })
+                                : "TBD"}
+                            </td>
+                            <td className="py-3 px-4 text-right font-semibold text-emerald-700">
+                              {act.acceptedCount || 0} accepted / {act.invitedCount || 0} sent
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
 
@@ -562,7 +625,14 @@ export const AdminDashboardPage: React.FC = () => {
                 </Link>
               </div>
 
-              {recentVerifiedAlumni.length === 0 ? (
+              {verifiedLoading ? (
+                <TableSkeleton
+                  rows={3}
+                  columns={3}
+                  showAvatar={false}
+                  label="Loading verified alumni"
+                />
+              ) : recentVerifiedAlumni.length === 0 ? (
                 <div className="py-8 text-center flex flex-col items-center justify-center">
                   <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
                     <Users className="h-5 w-5" />

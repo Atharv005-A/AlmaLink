@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { useAuditLogs } from "@/api/audit.api";
 import { AuditAction } from "@almalink/shared";
 import {
@@ -321,10 +322,12 @@ export const AuditLogPage: React.FC = () => {
           {/* Audit Ledger Cards (Mobile) + Table (Desktop) */}
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] overflow-hidden">
             {isLoading ? (
-              <div className="py-12 text-center text-slate-400 text-xs">
-                <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-[#5D5FEF]" />
-                <span>Loading audit records...</span>
-              </div>
+              <TableSkeleton
+                rows={6}
+                columns={5}
+                showAvatar={false}
+                label="Loading audit records"
+              />
             ) : logs.length === 0 ? (
               <div className="py-12 text-center px-4">
                 <Shield className="h-10 w-10 text-slate-300 mx-auto mb-2" />
