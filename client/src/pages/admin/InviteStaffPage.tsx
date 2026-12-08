@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Loader2, Send, RotateCw } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, RotateCw, Send } from "lucide-react";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { useCells, useInviteStaff, useResendInvite } from "@/api/staff-cells.api";
+import { getErrorMessage } from "@/lib/utils";
 
 export const InviteStaffPage: React.FC = () => {
   const navigate = useNavigate();
@@ -19,6 +20,10 @@ export const InviteStaffPage: React.FC = () => {
   const [sendEmailImmediately, setSendEmailImmediately] = useState(true);
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [resendFeedback, setResendFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
   const [inviteSuccess, setInviteSuccess] = useState<{
     fullName: string;
     email: string;
@@ -38,6 +43,7 @@ export const InviteStaffPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setResendFeedback(null);
 
     if (!fullName.trim()) {
       setErrorMessage("Full name is required");
@@ -71,20 +77,27 @@ export const InviteStaffPage: React.FC = () => {
         invitationLink: result.invitationLink,
         userId: result.userId,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMessage(
-        err.response?.data?.message || "Failed to send staff invitation. Please check the inputs."
+        getErrorMessage(err, "Failed to send staff invitation. Please check the inputs.")
       );
     }
   };
 
   const handleResend = async () => {
     if (!inviteSuccess) return;
+    setResendFeedback(null);
     try {
       await resendInviteMutation.mutateAsync(inviteSuccess.userId);
-      alert(`Invitation resent to ${inviteSuccess.email}`);
-    } catch {
-      alert("Failed to resend invitation");
+      setResendFeedback({
+        type: "success",
+        message: `Invitation resent to ${inviteSuccess.email}.`,
+      });
+    } catch (err: unknown) {
+      setResendFeedback({
+        type: "error",
+        message: getErrorMessage(err, "Failed to resend invitation."),
+      });
     }
   };
 
@@ -147,8 +160,23 @@ export const InviteStaffPage: React.FC = () => {
 
           {/* Error Banner */}
           {errorMessage && (
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex items-center gap-2">
-              <span className="font-semibold">Error:</span> {errorMessage}
+            <div
+              role="alert"
+              className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                <span>
+                  <span className="font-semibold">Error:</span> {errorMessage}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMessage(null)}
+                className="text-xs font-semibold text-rose-700 hover:underline shrink-0"
+              >
+                Dismiss
+              </button>
             </div>
           )}
 
@@ -331,27 +359,65 @@ export const InviteStaffPage: React.FC = () => {
 
           {/* Pending Activation Card (Figma 3314:46917) */}
           {inviteSuccess && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in">
-              <div className="space-y-1.5">
-                <h4 className="text-sm font-bold text-slate-900">Pending activation</h4>
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    Invited
-                  </span>
-                  <span>Invited today · Expires in 72 hours</span>
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4 animate-in fade-in">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <h4 className="text-sm font-bold text-slate-900">Pending activation</h4>
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      Invited
+                    </span>
+                    <span>Invited today · Expires in 72 hours</span>
+                  </div>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={handleResend}
+                    disabled={resendInviteMutation.isPending}
+                    className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+                  >
+                    <RotateCw
+                      className={`h-3.5 w-3.5 ${
+                        resendInviteMutation.isPending ? "animate-spin" : ""
+                      }`}
+                    />
+                    <span>
+                      {resendInviteMutation.isPending ? "Resending..." : "Resend invitation"}
+                    </span>
+                  </button>
                 </div>
               </div>
 
-              <div>
-                <button
-                  onClick={handleResend}
-                  disabled={resendInviteMutation.isPending}
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
+              {resendFeedback && (
+                <div
+                  role={resendFeedback.type === "error" ? "alert" : "status"}
+                  className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+                    resendFeedback.type === "error"
+                      ? "bg-rose-50 border-rose-200 text-rose-800"
+                      : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                  }`}
                 >
-                  <RotateCw className="h-3.5 w-3.5" />
-                  <span>Resend invitation</span>
-                </button>
-              </div>
+                  <div className="flex items-center gap-2">
+                    {resendFeedback.type === "error" ? (
+                      <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    )}
+                    <span>{resendFeedback.message}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setResendFeedback(null)}
+                    className={`font-semibold hover:underline shrink-0 ${
+                      resendFeedback.type === "error" ? "text-rose-700" : "text-emerald-700"
+                    }`}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </main>

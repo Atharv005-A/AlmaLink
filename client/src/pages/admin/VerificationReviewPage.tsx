@@ -5,6 +5,7 @@ import { AdminHeader } from "@/components/layout/AdminHeader";
 import { verificationsApi, VerificationDetailResponse } from "@/api/verifications.api";
 import { getStoredUser } from "@/lib/auth-storage";
 import { Button } from "@/components/ui/button";
+import { getErrorMessage } from "@/lib/utils";
 import { ArrowLeft, CheckCircle2, AlertCircle, XCircle, Loader2, Send } from "lucide-react";
 
 export const VerificationReviewPage: React.FC = () => {
@@ -20,15 +21,18 @@ export const VerificationReviewPage: React.FC = () => {
   );
   const [isSubmittingAction, setIsSubmittingAction] = useState(false);
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
+  const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
 
   // Modal / Inline States for Request Changes & Rejection
   const [showChangesModal, setShowChangesModal] = useState(false);
   const [changesMessage, setChangesMessage] = useState(
     "Please confirm your graduation year and provide a copy of your final semester marksheet."
   );
+  const [changesError, setChangesError] = useState<string | null>(null);
 
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [rejectError, setRejectError] = useState<string | null>(null);
 
   const currentUser = getStoredUser();
 
@@ -58,12 +62,14 @@ export const VerificationReviewPage: React.FC = () => {
   const handleApprove = async () => {
     if (!id) return;
     setIsSubmittingAction(true);
+    setActionErrorMessage(null);
+    setActionSuccessMessage(null);
     try {
       const msg = await verificationsApi.approve(parseInt(id, 10), reviewerNote);
       setActionSuccessMessage(msg);
       fetchRecord();
-    } catch (err: any) {
-      alert(err.message || "Failed to approve registration");
+    } catch (err: unknown) {
+      setActionErrorMessage(getErrorMessage(err, "Failed to approve registration."));
     } finally {
       setIsSubmittingAction(false);
     }
@@ -74,13 +80,16 @@ export const VerificationReviewPage: React.FC = () => {
     e.preventDefault();
     if (!id || !changesMessage.trim()) return;
     setIsSubmittingAction(true);
+    setChangesError(null);
+    setActionErrorMessage(null);
+    setActionSuccessMessage(null);
     try {
       const msg = await verificationsApi.requestChanges(parseInt(id, 10), changesMessage.trim());
       setActionSuccessMessage(msg);
       setShowChangesModal(false);
       fetchRecord();
-    } catch (err: any) {
-      alert(err.message || "Failed to request changes");
+    } catch (err: unknown) {
+      setChangesError(getErrorMessage(err, "Failed to send request for changes."));
     } finally {
       setIsSubmittingAction(false);
     }
@@ -91,13 +100,16 @@ export const VerificationReviewPage: React.FC = () => {
     e.preventDefault();
     if (!id || !rejectReason.trim()) return;
     setIsSubmittingAction(true);
+    setRejectError(null);
+    setActionErrorMessage(null);
+    setActionSuccessMessage(null);
     try {
       const msg = await verificationsApi.reject(parseInt(id, 10), rejectReason.trim());
       setActionSuccessMessage(msg);
       setShowRejectModal(false);
       fetchRecord();
-    } catch (err: any) {
-      alert(err.message || "Failed to reject registration");
+    } catch (err: unknown) {
+      setRejectError(getErrorMessage(err, "Failed to reject registration."));
     } finally {
       setIsSubmittingAction(false);
     }
@@ -225,14 +237,38 @@ export const VerificationReviewPage: React.FC = () => {
 
           {/* Success Alert Banner if an action was just executed */}
           {actionSuccessMessage && (
-            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between shadow-2xs">
+            <div
+              role="status"
+              className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between gap-3 shadow-2xs"
+            >
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
                 <span>{actionSuccessMessage}</span>
               </div>
               <button
+                type="button"
                 onClick={() => setActionSuccessMessage(null)}
-                className="text-xs font-semibold text-emerald-700 hover:underline"
+                className="text-xs font-semibold text-emerald-700 hover:underline shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Error Alert Banner if review action fails */}
+          {actionErrorMessage && (
+            <div
+              role="alert"
+              className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-3 shadow-2xs"
+            >
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="h-5 w-5 text-rose-600 shrink-0" />
+                <span>{actionErrorMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionErrorMessage(null)}
+                className="text-xs font-semibold text-rose-700 hover:underline shrink-0"
               >
                 Dismiss
               </button>
@@ -395,7 +431,10 @@ export const VerificationReviewPage: React.FC = () => {
                   {/* Request Changes Button */}
                   <Button
                     variant="outline"
-                    onClick={() => setShowChangesModal(true)}
+                    onClick={() => {
+                      setChangesError(null);
+                      setShowChangesModal(true);
+                    }}
                     disabled={isSubmittingAction}
                     className="w-full h-11 rounded-xl border-amber-300 text-amber-800 hover:bg-amber-50 font-semibold text-sm transition-all flex items-center justify-center gap-2"
                   >
@@ -406,7 +445,10 @@ export const VerificationReviewPage: React.FC = () => {
                   {/* Reject Registration Button */}
                   <Button
                     variant="outline"
-                    onClick={() => setShowRejectModal(true)}
+                    onClick={() => {
+                      setRejectError(null);
+                      setShowRejectModal(true);
+                    }}
                     disabled={isSubmittingAction}
                     className="w-full h-11 rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold text-sm transition-all flex items-center justify-center gap-2"
                   >
@@ -451,6 +493,25 @@ export const VerificationReviewPage: React.FC = () => {
               </div>
 
               <form onSubmit={handleRequestChanges} className="space-y-4">
+                {changesError && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                      <span>{changesError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setChangesError(null)}
+                      className="font-semibold text-rose-700 hover:underline shrink-0"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">
                     Changes needed <span className="text-rose-500">*</span>
@@ -468,7 +529,10 @@ export const VerificationReviewPage: React.FC = () => {
                 <div className="flex items-center justify-end gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => setShowChangesModal(false)}
+                    onClick={() => {
+                      setChangesError(null);
+                      setShowChangesModal(false);
+                    }}
                     className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
                   >
                     Cancel
@@ -502,6 +566,25 @@ export const VerificationReviewPage: React.FC = () => {
               </div>
 
               <form onSubmit={handleReject} className="space-y-4">
+                {rejectError && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                      <span>{rejectError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setRejectError(null)}
+                      className="font-semibold text-rose-700 hover:underline shrink-0"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">
                     Reason for rejection <span className="text-rose-500">*</span>
@@ -519,7 +602,10 @@ export const VerificationReviewPage: React.FC = () => {
                 <div className="flex items-center justify-end gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => setShowRejectModal(false)}
+                    onClick={() => {
+                      setRejectError(null);
+                      setShowRejectModal(false);
+                    }}
                     className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
                   >
                     Cancel
