@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { useVerificationQueue } from "@/api/verifications.api";
 import {
   Search,
@@ -375,26 +376,7 @@ export const VerificationQueuePage: React.FC = () => {
               )}
 
               {isLoading ? (
-                <div className="p-5 space-y-3">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between py-3.5 px-4 bg-slate-50/70 rounded-xl animate-pulse"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-full bg-slate-200 shrink-0" />
-                        <div className="space-y-1.5">
-                          <div className="h-3.5 w-32 bg-slate-200 rounded" />
-                          <div className="h-2.5 w-48 bg-slate-100 rounded" />
-                        </div>
-                      </div>
-                      <div className="h-3 w-20 bg-slate-200 rounded hidden sm:block" />
-                      <div className="h-3 w-16 bg-slate-200 rounded hidden md:block" />
-                      <div className="h-5 w-24 bg-slate-200 rounded-full" />
-                      <div className="h-3 w-16 bg-slate-200 rounded" />
-                    </div>
-                  ))}
-                </div>
+                <TableSkeleton rows={5} columns={5} label="Loading verification requests" />
               ) : isError ? (
                 <div className="p-12 text-center space-y-3">
                   <AlertCircle className="h-8 w-8 text-rose-500 mx-auto" />

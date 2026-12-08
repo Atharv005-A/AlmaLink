@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
+import { ReportsSkeleton } from "@/components/ui/skeleton";
 import { reportsApi } from "@/api/reports.api";
 import { ReportsCharts } from "@/components/modules/reports/ReportsCharts";
 import {
@@ -247,9 +248,7 @@ export const ReportsPage: React.FC = () => {
           </div>
 
           {isLoading ? (
-            <div className="p-12 text-center text-slate-400 text-sm">
-              Loading report aggregates...
-            </div>
+            <ReportsSkeleton />
           ) : !summary ? (
             <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-slate-500">
               Failed to load engagement report.

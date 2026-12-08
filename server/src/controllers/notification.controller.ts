@@ -85,4 +85,51 @@ export class NotificationController {
       res.status(500).json({ status: "error", message: "Failed to mark all as read." });
     }
   }
+
+  /**
+   * DELETE /api/notifications
+   */
+  static async deleteNotifications(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        res.status(401).json({ status: "fail", message: "Not authenticated" });
+        return;
+      }
+
+      const rawIds: unknown = req.body?.ids;
+      if (!Array.isArray(rawIds) || rawIds.length === 0) {
+        res.status(400).json({
+          status: "fail",
+          message: "Please select at least one notification to delete.",
+        });
+        return;
+      }
+
+      const validIds = Array.from(
+        new Set(rawIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+      );
+
+      if (validIds.length === 0) {
+        res.status(400).json({ status: "fail", message: "Invalid notification IDs provided." });
+        return;
+      }
+
+      const result = await prisma.notification.deleteMany({
+        where: {
+          userId,
+          notificationId: { in: validIds },
+        },
+      });
+
+      res.status(200).json({
+        status: "success",
+        deletedCount: result.count,
+        message: `${result.count} notification${result.count === 1 ? "" : "s"} deleted.`,
+      });
+    } catch (err: unknown) {
+      console.error("[DELETE NOTIFICATIONS ERROR]:", err);
+      res.status(500).json({ status: "error", message: "Failed to delete notifications." });
+    }
+  }
 }

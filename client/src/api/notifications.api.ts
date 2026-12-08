@@ -43,6 +43,17 @@ export const notificationsApi = {
     );
     return res.data;
   },
+
+  deleteNotifications: async (
+    ids: number[]
+  ): Promise<{ status: string; deletedCount: number; message: string }> => {
+    const res = await apiClient.delete<{
+      status: string;
+      deletedCount: number;
+      message: string;
+    }>("/notifications", { data: { ids } });
+    return res.data;
+  },
 };
 
 export const useNotifications = () => {
@@ -68,6 +79,16 @@ export const useMarkAllNotificationsRead = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => notificationsApi.markAllAsRead(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+};
+
+export const useDeleteNotifications = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => notificationsApi.deleteNotifications(ids),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },

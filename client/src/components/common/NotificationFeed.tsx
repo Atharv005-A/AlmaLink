@@ -1,13 +1,28 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   useNotifications,
   useMarkNotificationRead,
   useMarkAllNotificationsRead,
+  useDeleteNotifications,
   NotificationItem,
 } from "@/api/notifications.api";
-import { formatRelativeTime, getNotificationDateGroup, NotificationDateGroup } from "@/lib/utils";
-import { CheckCheck, Clock, CheckCircle2, Info, AlertTriangle } from "lucide-react";
+import {
+  formatRelativeTime,
+  getErrorMessage,
+  getNotificationDateGroup,
+  NotificationDateGroup,
+} from "@/lib/utils";
+import { NotificationsSkeleton } from "@/components/ui/skeleton";
+import {
+  CheckCheck,
+  Clock,
+  CheckCircle2,
+  Info,
+  AlertTriangle,
+  Trash2,
+  AlertCircle,
+} from "lucide-react";
 
 interface NotificationFeedProps {
   title: string;
@@ -18,10 +33,15 @@ const GROUP_ORDER: NotificationDateGroup[] = ["Today", "Yesterday", "Earlier"];
 
 export const NotificationFeed: React.FC<NotificationFeedProps> = ({ title, subtitle }) => {
   const [filterMode, setFilterMode] = useState<"ALL" | "UNREAD">("ALL");
+  const [isDeleteMode, setIsDeleteMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
 
   const { data, isLoading } = useNotifications();
   const markAllMutation = useMarkAllNotificationsRead();
   const markReadMutation = useMarkNotificationRead();
+  const deleteMutation = useDeleteNotifications();
 
   const notifications = data?.data || [];
   const unreadCount = data?.unreadCount || 0;
@@ -44,6 +64,55 @@ export const NotificationFeed: React.FC<NotificationFeedProps> = ({ title, subti
     }
     return groups;
   }, [filtered]);
+
+  const filteredIds = useMemo(() => filtered.map((n) => n.notificationId), [filtered]);
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedVisibleCount = useMemo(
+    () => filteredIds.filter((id) => selectedIdSet.has(id)).length,
+    [filteredIds, selectedIdSet]
+  );
+  const allSelected = filteredIds.length > 0 && selectedVisibleCount === filteredIds.length;
+  const someSelected = selectedVisibleCount > 0 && !allSelected;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredIds);
+    }
+  };
+
+  const toggleSelectOne = (notificationId: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(notificationId)
+        ? prev.filter((id) => id !== notificationId)
+        : [...prev, notificationId]
+    );
+  };
+
+  const exitDeleteMode = () => {
+    setIsDeleteMode(false);
+    setSelectedIds([]);
+    setDeleteError(null);
+  };
+
+  const handleDeleteSelected = async () => {
+    const idsToDelete = filteredIds.filter((id) => selectedIdSet.has(id));
+    if (idsToDelete.length === 0) return;
+    setDeleteError(null);
+    try {
+      await deleteMutation.mutateAsync(idsToDelete);
+      exitDeleteMode();
+    } catch (err: unknown) {
+      setDeleteError(getErrorMessage(err, "Failed to delete selected notifications."));
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -81,7 +150,7 @@ export const NotificationFeed: React.FC<NotificationFeedProps> = ({ title, subti
             </button>
           </div>
 
-          {unreadCount > 0 && (
+          {unreadCount > 0 && !isDeleteMode && (
             <button
               type="button"
               onClick={() => markAllMutation.mutate()}
@@ -92,14 +161,89 @@ export const NotificationFeed: React.FC<NotificationFeedProps> = ({ title, subti
               <span>Mark all as read</span>
             </button>
           )}
+
+          {filtered.length > 0 && !isDeleteMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError(null);
+                setSelectedIds([]);
+                setIsDeleteMode(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-slate-200 text-rose-600 font-semibold text-xs shadow-xs hover:bg-rose-50 hover:border-rose-200 transition-all"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Delete</span>
+            </button>
+          )}
         </div>
       </div>
 
+      {/* Delete Selection Action Bar */}
+      {isDeleteMode && filtered.length > 0 && (
+        <div className="p-3.5 sm:px-5 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+            <input
+              ref={selectAllRef}
+              type="checkbox"
+              checked={allSelected}
+              onChange={toggleSelectAll}
+              className="h-4 w-4 rounded border-slate-300 text-brand-iris focus:ring-brand-iris"
+            />
+            <span>Select all</span>
+            <span className="text-slate-400 font-normal">
+              ({selectedVisibleCount} of {filtered.length} selected)
+            </span>
+          </label>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={exitDeleteMode}
+              disabled={deleteMutation.isPending}
+              className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleDeleteSelected}
+              disabled={selectedVisibleCount === 0 || deleteMutation.isPending}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>
+                {deleteMutation.isPending
+                  ? "Deleting..."
+                  : `Delete selected (${selectedVisibleCount})`}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {deleteError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+            <span>{deleteError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            className="font-semibold text-rose-700 hover:underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Grouped Notifications Card */}
       {isLoading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-12 text-center text-slate-400 text-sm">
-          Loading notifications...
-        </div>
+        <NotificationsSkeleton label="Loading notifications" />
       ) : filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-12 text-center text-slate-500">
           <CheckCircle2 className="h-8 w-8 mx-auto text-emerald-500/80 mb-2" />
@@ -138,6 +282,18 @@ export const NotificationFeed: React.FC<NotificationFeedProps> = ({ title, subti
                         n.isRead ? "bg-white" : "bg-brand-iris/[0.03]"
                       }`}
                     >
+                      {isDeleteMode && (
+                        <div className="pt-1.5 shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={selectedIdSet.has(n.notificationId)}
+                            onChange={() => toggleSelectOne(n.notificationId)}
+                            aria-label={`Select notification: ${n.title}`}
+                            className="h-4 w-4 rounded border-slate-300 text-brand-iris focus:ring-brand-iris cursor-pointer"
+                          />
+                        </div>
+                      )}
+
                       <div className="mt-0.5 shrink-0">
                         {n.type === "WARNING" ? (
                           <div className="h-8 w-8 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">

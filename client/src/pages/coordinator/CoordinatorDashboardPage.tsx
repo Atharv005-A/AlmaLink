@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
+import { MetricCardsSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { useActivities } from "@/api/activities.api";
 import { getStoredUser } from "@/lib/auth-storage";
 import { Calendar, Clock, Plus, ShieldCheck, CheckCircle2, AlertCircle } from "lucide-react";
@@ -11,7 +12,7 @@ export const CoordinatorDashboardPage: React.FC = () => {
   const coordinatorCellId = user?.cellId ?? undefined;
   const cellDisplayName = user?.cellName || "Assigned Cell";
 
-  const { data: activities = [] } = useActivities(
+  const { data: activities = [], isLoading: activitiesLoading } = useActivities(
     coordinatorCellId ? { cellId: coordinatorCellId } : {}
   );
   const cellActivities = coordinatorCellId
@@ -105,49 +106,55 @@ export const CoordinatorDashboardPage: React.FC = () => {
           </div>
 
           {/* 4 Metric Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                <span>Upcoming activities</span>
-                <Calendar className="h-4 w-4 text-blue-500" />
+          {activitiesLoading ? (
+            <MetricCardsSkeleton count={4} label="Loading cell workspace metrics" />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <span>Upcoming activities</span>
+                  <Calendar className="h-4 w-4 text-blue-500" />
+                </div>
+                <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
+                  {cellActivities.length}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">{cellDisplayName} only</p>
               </div>
-              <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
-                {cellActivities.length}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">{cellDisplayName} only</p>
-            </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                <span>Approved participation</span>
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <span>Approved participation</span>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                </div>
+                <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
+                  {approvedParticipationsCount}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">Verified records</p>
               </div>
-              <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
-                {approvedParticipationsCount}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">Verified records</p>
-            </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                <span>Waiting for responses</span>
-                <Clock className="h-4 w-4 text-amber-500" />
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <span>Waiting for responses</span>
+                  <Clock className="h-4 w-4 text-amber-500" />
+                </div>
+                <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
+                  {waitingResponses}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">Open invitations in your cell</p>
               </div>
-              <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">{waitingResponses}</p>
-              <p className="text-xs text-slate-500 mt-1">Open invitations in your cell</p>
-            </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                <span>Pending records</span>
-                <AlertCircle className="h-4 w-4 text-orange-500" />
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <span>Pending records</span>
+                  <AlertCircle className="h-4 w-4 text-orange-500" />
+                </div>
+                <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
+                  {pendingAttendanceCount}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">Attendance reviews</p>
               </div>
-              <p className="text-3xl font-bold text-slate-900 mt-2 font-mono">
-                {pendingAttendanceCount}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">Attendance reviews</p>
             </div>
-          </div>
+          )}
 
           {/* Section 1: Your Next Activities */}
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgb(0,0,0,0.02)] p-6 space-y-4">
@@ -161,7 +168,14 @@ export const CoordinatorDashboardPage: React.FC = () => {
               </Link>
             </div>
 
-            {cellActivities.length === 0 ? (
+            {activitiesLoading ? (
+              <TableSkeleton
+                rows={4}
+                columns={4}
+                showAvatar={false}
+                label="Loading cell activities"
+              />
+            ) : cellActivities.length === 0 ? (
               <div className="py-8 text-center flex flex-col items-center justify-center">
                 <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
                   <Calendar className="h-5 w-5" />

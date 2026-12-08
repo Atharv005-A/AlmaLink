@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlumniSidebar } from "@/components/layout/AlumniSidebar";
 import { AlumniHeader } from "@/components/layout/AlumniHeader";
+import { MetricCardsSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { authApi } from "@/api/auth.api";
 import { useAlumniDashboard } from "@/api/alumni.api";
 import { getStoredUser } from "@/lib/auth-storage";
@@ -15,7 +16,7 @@ export const AlumniHomePage: React.FC = () => {
     graduationYear?: number | null;
   } | null>(() => getStoredUser());
 
-  const { data: dashboard } = useAlumniDashboard();
+  const { data: dashboard, isLoading: dashboardLoading } = useAlumniDashboard();
 
   useEffect(() => {
     authApi
@@ -115,28 +116,36 @@ export const AlumniHomePage: React.FC = () => {
           </div>
 
           {/* 3 Metric Cards Grid (Figma 3314:47367) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
-            {/* Card 1 */}
-            <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
-              <p className="text-xs text-slate-500 font-medium">My approved contributions</p>
-              <p className="text-3xl font-bold text-slate-900 mt-2">{approvedContributions}</p>
-              <p className="text-[11px] text-slate-400 mt-2">Academic year 2026–27</p>
-            </div>
+          {dashboardLoading ? (
+            <MetricCardsSkeleton
+              count={3}
+              columnsClassName="grid-cols-1 sm:grid-cols-3 sm:gap-5"
+              label="Loading personal contribution metrics"
+            />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+              {/* Card 1 */}
+              <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
+                <p className="text-xs text-slate-500 font-medium">My approved contributions</p>
+                <p className="text-3xl font-bold text-slate-900 mt-2">{approvedContributions}</p>
+                <p className="text-[11px] text-slate-400 mt-2">Academic year 2026–27</p>
+              </div>
 
-            {/* Card 2 */}
-            <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
-              <p className="text-xs text-slate-500 font-medium">My approved points</p>
-              <p className="text-3xl font-bold text-slate-900 mt-2">{approvedPoints}</p>
-              <p className="text-[11px] text-slate-400 mt-2">Only your own records are visible</p>
-            </div>
+              {/* Card 2 */}
+              <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
+                <p className="text-xs text-slate-500 font-medium">My approved points</p>
+                <p className="text-3xl font-bold text-slate-900 mt-2">{approvedPoints}</p>
+                <p className="text-[11px] text-slate-400 mt-2">Only your own records are visible</p>
+              </div>
 
-            {/* Card 3 */}
-            <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
-              <p className="text-xs text-slate-500 font-medium">My pending records</p>
-              <p className="text-3xl font-bold text-slate-900 mt-2">{pendingCount}</p>
-              <p className="text-[11px] text-slate-400 mt-2">Not counted until approved</p>
+              {/* Card 3 */}
+              <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5">
+                <p className="text-xs text-slate-500 font-medium">My pending records</p>
+                <p className="text-3xl font-bold text-slate-900 mt-2">{pendingCount}</p>
+                <p className="text-[11px] text-slate-400 mt-2">Not counted until approved</p>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* 2-Column Split: Next Campus Visit & Invitation Waiting */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -259,7 +268,14 @@ export const AlumniHomePage: React.FC = () => {
               </p>
             </div>
 
-            {historyItems.length === 0 ? (
+            {dashboardLoading ? (
+              <TableSkeleton
+                rows={3}
+                columns={5}
+                showAvatar={false}
+                label="Loading contribution history"
+              />
+            ) : historyItems.length === 0 ? (
               <div className="py-8 text-center text-slate-400 text-xs">
                 No approved contributions recorded yet.
               </div>
@@ -346,7 +362,14 @@ export const AlumniHomePage: React.FC = () => {
               <h2 className="text-base font-bold text-slate-900">Pending & other records</h2>
             </div>
 
-            {pendingItems.length === 0 ? (
+            {dashboardLoading ? (
+              <TableSkeleton
+                rows={2}
+                columns={5}
+                showAvatar={false}
+                label="Loading pending records"
+              />
+            ) : pendingItems.length === 0 ? (
               <div className="py-8 text-center text-slate-400 text-xs">
                 No pending participation records right now.
               </div>

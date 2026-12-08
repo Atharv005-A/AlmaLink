@@ -5,6 +5,7 @@ import { Role } from "@almalink/shared";
 import { getStoredUser } from "@/lib/auth-storage";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
+import { ProfileDetailSkeleton } from "@/components/ui/skeleton";
 import { alumniDirectoryApi } from "@/api/alumni-directory.api";
 import {
   EditAlumniProfileModal,
@@ -180,9 +181,7 @@ export const AlumniDetailPage: React.FC = () => {
           )}
 
           {isLoading ? (
-            <div className="p-12 text-center text-slate-400 text-sm">
-              Loading alumnus profile details...
-            </div>
+            <ProfileDetailSkeleton label="Loading alumnus profile details" />
           ) : error || !profile ? (
             <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center">
               <p className="text-slate-700 font-semibold">Alumnus not found</p>

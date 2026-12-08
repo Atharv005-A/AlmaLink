@@ -5,8 +5,9 @@ import { AdminHeader } from "@/components/layout/AdminHeader";
 import { verificationsApi, VerificationDetailResponse } from "@/api/verifications.api";
 import { getStoredUser } from "@/lib/auth-storage";
 import { Button } from "@/components/ui/button";
+import { ProfileDetailSkeleton } from "@/components/ui/skeleton";
 import { getErrorMessage } from "@/lib/utils";
-import { ArrowLeft, CheckCircle2, AlertCircle, XCircle, Loader2, Send } from "lucide-react";
+import { ArrowLeft, CheckCircle2, AlertCircle, XCircle, Send } from "lucide-react";
 
 export const VerificationReviewPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -127,10 +128,9 @@ export const VerificationReviewPage: React.FC = () => {
               { label: "Loading..." },
             ]}
           />
-          <div className="flex-1 flex flex-col items-center justify-center py-20 text-slate-400">
-            <Loader2 className="h-8 w-8 animate-spin text-[#5D5FEF] mb-2" />
-            <span className="text-sm font-medium">Loading profile verification...</span>
-          </div>
+          <main className="flex-1 p-6 sm:p-8 max-w-[1280px] w-full">
+            <ProfileDetailSkeleton label="Loading profile verification" />
+          </main>
         </div>
       </div>
     );

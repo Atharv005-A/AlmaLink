@@ -7,6 +7,7 @@ import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { alumniDirectoryApi } from "@/api/alumni-directory.api";
 import { reportsApi } from "@/api/reports.api";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import {
   Users,
   Search,
@@ -273,9 +274,7 @@ export const AlumniDirectoryPage: React.FC = () => {
           {/* Alumni Table */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             {isLoading ? (
-              <div className="p-12 text-center text-slate-400 text-sm">
-                Loading alumni records...
-              </div>
+              <TableSkeleton rows={6} columns={5} label="Loading alumni records" />
             ) : alumniList.length === 0 ? (
               <div className="p-12 text-center text-slate-500">
                 <Users className="h-8 w-8 mx-auto text-slate-300 mb-2" />

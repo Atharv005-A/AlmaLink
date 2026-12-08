@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { AlumniSidebar } from "@/components/layout/AlumniSidebar";
 import { AlumniHeader } from "@/components/layout/AlumniHeader";
+import { ProfileDetailSkeleton } from "@/components/ui/skeleton";
 import { useAlumniProfile, useUpdateAlumniProfile } from "@/api/alumni.api";
 import { getStoredUser } from "@/lib/auth-storage";
 import { X, Check, Loader2 } from "lucide-react";
@@ -200,259 +201,267 @@ export const AlumniProfilePage: React.FC = () => {
           </div>
 
           {/* 2-Column Responsive Layout */}
-          <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* LEFT 2 COLUMNS: EDITABLE PROFILE FORMS */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* Card 1: Professional information */}
-              <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-6 space-y-5">
-                <h2 className="text-sm font-bold text-slate-900">Professional information</h2>
+          {isLoadingProfile ? (
+            <ProfileDetailSkeleton label="Loading your alumni profile" />
+          ) : (
+            <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* LEFT 2 COLUMNS: EDITABLE PROFILE FORMS */}
+              <div className="lg:col-span-2 space-y-6">
+                {/* Card 1: Professional information */}
+                <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-6 space-y-5">
+                  <h2 className="text-sm font-bold text-slate-900">Professional information</h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Organization */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">Organization *</label>
-                    <input
-                      type="text"
-                      required
-                      value={organization}
-                      onChange={(e) => setOrganization(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
-                    />
-                  </div>
-
-                  {/* Designation */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">Designation *</label>
-                    <input
-                      type="text"
-                      required
-                      value={designation}
-                      onChange={(e) => setDesignation(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
-                    />
-                  </div>
-
-                  {/* Industry */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">Industry *</label>
-                    <select
-                      value={industry}
-                      onChange={(e) => setIndustry(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
-                    >
-                      {INDUSTRY_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* LinkedIn profile */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">LinkedIn profile</label>
-                    <input
-                      type="text"
-                      value={linkedinUrl}
-                      onChange={(e) => setLinkedinUrl(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
-                    />
-                  </div>
-
-                  {/* Skills Chips */}
-                  <div className="sm:col-span-2 space-y-2">
-                    <label className="text-xs font-medium text-slate-700">Skills</label>
-                    <div className="flex flex-wrap items-center gap-2 p-2 border border-slate-200 rounded-lg bg-slate-50/50 min-h-[42px]">
-                      {skills.map((skill) => (
-                        <span
-                          key={skill}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-800 shadow-2xs"
-                        >
-                          {skill}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSkill(skill)}
-                            className="text-slate-400 hover:text-slate-600 transition-colors"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </span>
-                      ))}
-
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Organization */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-slate-700">Organization *</label>
                       <input
                         type="text"
-                        placeholder="Add skill..."
-                        value={newSkillInput}
-                        onChange={(e) => setNewSkillInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === ",") {
-                            e.preventDefault();
-                            handleAddSkill();
-                          }
-                        }}
-                        className="flex-1 min-w-[120px] bg-transparent text-xs text-slate-900 focus:outline-none px-1"
+                        required
+                        value={organization}
+                        onChange={(e) => setOrganization(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
+                      />
+                    </div>
+
+                    {/* Designation */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-slate-700">Designation *</label>
+                      <input
+                        type="text"
+                        required
+                        value={designation}
+                        onChange={(e) => setDesignation(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
+                      />
+                    </div>
+
+                    {/* Industry */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-slate-700">Industry *</label>
+                      <select
+                        value={industry}
+                        onChange={(e) => setIndustry(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
+                      >
+                        {INDUSTRY_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* LinkedIn profile */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-slate-700">LinkedIn profile</label>
+                      <input
+                        type="text"
+                        value={linkedinUrl}
+                        onChange={(e) => setLinkedinUrl(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
+                      />
+                    </div>
+
+                    {/* Skills Chips */}
+                    <div className="sm:col-span-2 space-y-2">
+                      <label className="text-xs font-medium text-slate-700">Skills</label>
+                      <div className="flex flex-wrap items-center gap-2 p-2 border border-slate-200 rounded-lg bg-slate-50/50 min-h-[42px]">
+                        {skills.map((skill) => (
+                          <span
+                            key={skill}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-800 shadow-2xs"
+                          >
+                            {skill}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSkill(skill)}
+                              className="text-slate-400 hover:text-slate-600 transition-colors"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
+
+                        <input
+                          type="text"
+                          placeholder="Add skill..."
+                          value={newSkillInput}
+                          onChange={(e) => setNewSkillInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === ",") {
+                              e.preventDefault();
+                              handleAddSkill();
+                            }
+                          }}
+                          className="flex-1 min-w-[120px] bg-transparent text-xs text-slate-900 focus:outline-none px-1"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Areas of expertise */}
+                    <div className="sm:col-span-2 space-y-1.5">
+                      <label className="text-xs font-medium text-slate-700">
+                        Areas of expertise
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={areasOfExpertise}
+                        onChange={(e) => setAreasOfExpertise(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
                       />
                     </div>
                   </div>
+                </div>
 
-                  {/* Areas of expertise */}
-                  <div className="sm:col-span-2 space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">Areas of expertise</label>
-                    <textarea
-                      rows={2}
-                      value={areasOfExpertise}
-                      onChange={(e) => setAreasOfExpertise(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
-                    />
+                {/* Card 2: How would you like to contribute? (Figma 3314:45198) */}
+                <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-6 space-y-5">
+                  <h2 className="text-sm font-bold text-slate-900">
+                    How would you like to contribute?
+                  </h2>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Availability */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-slate-700">Availability</label>
+                      <select
+                        value={availability}
+                        onChange={(e) => setAvailability(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
+                      >
+                        {AVAILABILITY_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Preferred format */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-slate-700">Preferred format</label>
+                      <select
+                        value={preferredFormat}
+                        onChange={(e) => setPreferredFormat(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
+                      >
+                        {FORMAT_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Preferred activities (Checkboxes) */}
+                    <div className="sm:col-span-2 space-y-2">
+                      <label className="text-xs font-medium text-slate-700">
+                        Preferred activities
+                      </label>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {ACTIVITY_OPTIONS.map((act) => {
+                          const checked = preferredActivities.includes(act);
+                          return (
+                            <label
+                              key={act}
+                              onClick={() => toggleActivity(act)}
+                              className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 select-none"
+                            >
+                              <div
+                                className={`h-4 w-4 rounded border flex items-center justify-center transition-colors ${
+                                  checked
+                                    ? "bg-slate-900 border-slate-900 text-white"
+                                    : "border-slate-300 bg-white"
+                                }`}
+                              >
+                                {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                              </div>
+                              <span>{act}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Availability notes */}
+                    <div className="sm:col-span-2 space-y-1.5">
+                      <label className="text-xs font-medium text-slate-700">
+                        Availability notes
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={availabilityNotes}
+                        onChange={(e) => setAvailabilityNotes(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
+                      />
+                    </div>
                   </div>
                 </div>
+
+                {/* Profile Saved Success State (Figma 3314:45198) */}
+                {isSaved && (
+                  <div className="bg-[#E6F4EA] border border-[#CEEAD6] rounded-xl p-4 space-y-0.5 animate-in fade-in duration-200">
+                    <h4 className="text-xs font-bold text-[#137333]">Profile saved</h4>
+                    <p className="text-xs text-[#137333]">
+                      Your preferences are now available to the college coordinators.
+                    </p>
+                  </div>
+                )}
               </div>
 
-              {/* Card 2: How would you like to contribute? (Figma 3314:45198) */}
-              <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-6 space-y-5">
-                <h2 className="text-sm font-bold text-slate-900">
-                  How would you like to contribute?
-                </h2>
+              {/* RIGHT 1 COLUMN: YOUR ALUMNI IDENTITY CARD (Figma 3314:45198) */}
+              <div className="space-y-6">
+                <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-6 space-y-5">
+                  <h2 className="text-sm font-bold text-slate-900">Your alumni identity</h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Availability */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">Availability</label>
-                    <select
-                      value={availability}
-                      onChange={(e) => setAvailability(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
-                    >
-                      {AVAILABILITY_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Preferred format */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">Preferred format</label>
-                    <select
-                      value={preferredFormat}
-                      onChange={(e) => setPreferredFormat(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
-                    >
-                      {FORMAT_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Preferred activities (Checkboxes) */}
-                  <div className="sm:col-span-2 space-y-2">
-                    <label className="text-xs font-medium text-slate-700">
-                      Preferred activities
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      {ACTIVITY_OPTIONS.map((act) => {
-                        const checked = preferredActivities.includes(act);
-                        return (
-                          <label
-                            key={act}
-                            onClick={() => toggleActivity(act)}
-                            className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 select-none"
-                          >
-                            <div
-                              className={`h-4 w-4 rounded border flex items-center justify-center transition-colors ${
-                                checked
-                                  ? "bg-slate-900 border-slate-900 text-white"
-                                  : "border-slate-300 bg-white"
-                              }`}
-                            >
-                              {checked && <Check className="h-3 w-3 stroke-[3]" />}
-                            </div>
-                            <span>{act}</span>
-                          </label>
-                        );
-                      })}
+                  {/* Identity Header */}
+                  <div className="flex items-start gap-3">
+                    <div className="h-10 w-10 rounded-full bg-[#E0E7FF] text-[#4338CA] flex items-center justify-center font-bold text-xs shrink-0">
+                      {initials}
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-slate-900 leading-tight">
+                        {user.fullName}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        AL-0108 · {user.program || "MCA"} {user.graduationYear || 2018}
+                      </p>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Verified
+                      </span>
                     </div>
                   </div>
 
-                  {/* Availability notes */}
-                  <div className="sm:col-span-2 space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">Availability notes</label>
-                    <textarea
-                      rows={2}
-                      value={availabilityNotes}
-                      onChange={(e) => setAvailabilityNotes(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-brand-iris text-slate-900"
-                    />
+                  {/* Contact info list */}
+                  <div className="space-y-1.5 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                    <p className="truncate">{user.email}</p>
+                    <p>{user.phone}</p>
+                    <p className="font-mono text-slate-500">{user.enrollmentNo}</p>
+                  </div>
+
+                  {/* Profile Completeness (Figma 90%) */}
+                  <div className="pt-3 border-t border-slate-100 space-y-1">
+                    <p className="text-xs text-slate-500">Profile completeness</p>
+                    <p className="text-3xl font-extrabold text-slate-900">{completeness}%</p>
+                    <p className="text-xs text-slate-500 leading-relaxed pt-1">
+                      Add your LinkedIn profile to help coordinators understand your professional
+                      journey.
+                    </p>
+                  </div>
+
+                  {/* Request identity change button */}
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      className="w-full py-2 px-3 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors"
+                    >
+                      Request identity change
+                    </button>
                   </div>
                 </div>
               </div>
-
-              {/* Profile Saved Success State (Figma 3314:45198) */}
-              {isSaved && (
-                <div className="bg-[#E6F4EA] border border-[#CEEAD6] rounded-xl p-4 space-y-0.5 animate-in fade-in duration-200">
-                  <h4 className="text-xs font-bold text-[#137333]">Profile saved</h4>
-                  <p className="text-xs text-[#137333]">
-                    Your preferences are now available to the college coordinators.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* RIGHT 1 COLUMN: YOUR ALUMNI IDENTITY CARD (Figma 3314:45198) */}
-            <div className="space-y-6">
-              <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-6 space-y-5">
-                <h2 className="text-sm font-bold text-slate-900">Your alumni identity</h2>
-
-                {/* Identity Header */}
-                <div className="flex items-start gap-3">
-                  <div className="h-10 w-10 rounded-full bg-[#E0E7FF] text-[#4338CA] flex items-center justify-center font-bold text-xs shrink-0">
-                    {initials}
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-sm font-bold text-slate-900 leading-tight">
-                      {user.fullName}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      AL-0108 · {user.program || "MCA"} {user.graduationYear || 2018}
-                    </p>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Verified
-                    </span>
-                  </div>
-                </div>
-
-                {/* Contact info list */}
-                <div className="space-y-1.5 text-xs text-slate-600 pt-2 border-t border-slate-100">
-                  <p className="truncate">{user.email}</p>
-                  <p>{user.phone}</p>
-                  <p className="font-mono text-slate-500">{user.enrollmentNo}</p>
-                </div>
-
-                {/* Profile Completeness (Figma 90%) */}
-                <div className="pt-3 border-t border-slate-100 space-y-1">
-                  <p className="text-xs text-slate-500">Profile completeness</p>
-                  <p className="text-3xl font-extrabold text-slate-900">{completeness}%</p>
-                  <p className="text-xs text-slate-500 leading-relaxed pt-1">
-                    Add your LinkedIn profile to help coordinators understand your professional
-                    journey.
-                  </p>
-                </div>
-
-                {/* Request identity change button */}
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    className="w-full py-2 px-3 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors"
-                  >
-                    Request identity change
-                  </button>
-                </div>
-              </div>
-            </div>
-          </form>
+            </form>
+          )}
 
           {/* Institutional Privacy Footer (Figma 3314:45198) */}
           <div className="pt-4 pb-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2 border-t border-slate-200/60">
