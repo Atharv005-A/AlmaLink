@@ -174,6 +174,28 @@ export const VerificationReviewPage: React.FC = () => {
     minute: "2-digit",
   });
 
+  const comparisonRows = [
+    {
+      label: "Full name",
+      submitted: data.fullName,
+      record: data.collegeRecord.fullName,
+      mono: false,
+    },
+    {
+      label: "Enrollment number",
+      submitted: data.enrollmentNo,
+      record: data.collegeRecord.enrollmentNo,
+      mono: true,
+    },
+    { label: "Program", submitted: data.program, record: data.collegeRecord.program, mono: false },
+    {
+      label: "Graduation year",
+      submitted: String(data.graduationYear),
+      record: String(data.collegeRecord.graduationYear),
+      mono: false,
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-[#F6F7FA] flex flex-col lg:flex-row">
       <AdminSidebar activeNav="verifications" />
@@ -306,45 +328,75 @@ export const VerificationReviewPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Side-by-Side Comparison Table */}
-                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                {/* Mobile Comparison Cards (< 768px) */}
+                <div className="md:hidden space-y-2.5">
+                  {comparisonRows.map((row) => (
+                    <div
+                      key={row.label}
+                      className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/40 space-y-2"
+                    >
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        {row.label}
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <span className="text-[11px] text-slate-400 block">Submitted</span>
+                          <span
+                            className={`font-semibold text-slate-900 ${row.mono ? "font-mono" : ""}`}
+                          >
+                            {row.submitted}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-slate-400 block">College record</span>
+                          <span
+                            className={`font-medium text-emerald-800 ${row.mono ? "font-mono" : ""}`}
+                          >
+                            {row.record}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Side-by-Side Comparison Table (>= 768px) */}
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Submitted information and college record comparison table"
+                  className="hidden md:block overflow-x-auto border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5D5FEF]/30"
+                >
                   <table className="w-full text-left text-sm border-collapse">
                     <thead>
                       <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                        <th className="py-2.5 px-4">Field</th>
-                        <th className="py-2.5 px-4">Submitted information</th>
-                        <th className="py-2.5 px-4">College record</th>
+                        <th scope="col" className="py-2.5 px-4">
+                          Field
+                        </th>
+                        <th scope="col" className="py-2.5 px-4">
+                          Submitted information
+                        </th>
+                        <th scope="col" className="py-2.5 px-4">
+                          College record
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-medium">
-                      <tr>
-                        <td className="py-3 px-4 text-slate-500 font-normal">Full name</td>
-                        <td className="py-3 px-4 text-slate-900 font-semibold">{data.fullName}</td>
-                        <td className="py-3 px-4 text-emerald-800">
-                          {data.collegeRecord.fullName}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="py-3 px-4 text-slate-500 font-normal">Enrollment number</td>
-                        <td className="py-3 px-4 text-slate-900 font-mono font-semibold">
-                          {data.enrollmentNo}
-                        </td>
-                        <td className="py-3 px-4 text-emerald-800 font-mono">
-                          {data.collegeRecord.enrollmentNo}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="py-3 px-4 text-slate-500 font-normal">Program</td>
-                        <td className="py-3 px-4 text-slate-900">{data.program}</td>
-                        <td className="py-3 px-4 text-emerald-800">{data.collegeRecord.program}</td>
-                      </tr>
-                      <tr>
-                        <td className="py-3 px-4 text-slate-500 font-normal">Graduation year</td>
-                        <td className="py-3 px-4 text-slate-900">{data.graduationYear}</td>
-                        <td className="py-3 px-4 text-emerald-800">
-                          {data.collegeRecord.graduationYear}
-                        </td>
-                      </tr>
+                      {comparisonRows.map((row) => (
+                        <tr key={row.label}>
+                          <td className="py-3 px-4 text-slate-500 font-normal">{row.label}</td>
+                          <td
+                            className={`py-3 px-4 text-slate-900 font-semibold ${row.mono ? "font-mono" : ""}`}
+                          >
+                            {row.submitted}
+                          </td>
+                          <td
+                            className={`py-3 px-4 text-emerald-800 ${row.mono ? "font-mono" : ""}`}
+                          >
+                            {row.record}
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>

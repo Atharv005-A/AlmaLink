@@ -32,6 +32,32 @@ export const CoordinatorDashboardPage: React.FC = () => {
   );
   const pendingAttendanceCount = activitiesToReview.length;
 
+  const formatActivityDate = (startAt?: string | null) =>
+    startAt
+      ? new Date(startAt).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })
+      : "TBD";
+
+  const renderRsvpProgress = (invited: number, accepted: number, rsvpPercent: number) => (
+    <div className="space-y-1 min-w-[140px]">
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="text-emerald-700 font-semibold">
+          {accepted} / {invited} accepted
+        </span>
+        {invited > 0 && <span className="text-slate-400 font-mono">{rsvpPercent}%</span>}
+      </div>
+      <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+        <div
+          className="h-full rounded-full bg-emerald-500 transition-all"
+          style={{ width: `${rsvpPercent}%` }}
+        />
+      </div>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-[#F6F7FA] flex flex-col lg:flex-row">
       {/* 1. Left Persistent Sidebar (Figma Frame 3314:45305 & 3314:46128) */}
@@ -148,63 +174,87 @@ export const CoordinatorDashboardPage: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead>
-                    <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                      <th className="py-2.5 px-4">Activity</th>
-                      <th className="py-2.5 px-4">Date</th>
-                      <th className="py-2.5 px-4">Alumni RSVPs</th>
-                      <th className="py-2.5 px-4 text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-medium text-xs">
-                    {cellActivities.map((act) => {
-                      const invited = act.invitedCount || 0;
-                      const accepted = act.acceptedCount || 0;
-                      const rsvpPercent =
-                        invited > 0 ? Math.min(100, Math.round((accepted / invited) * 100)) : 0;
-                      return (
-                        <tr key={act.activityId}>
-                          <td className="py-3 px-4 font-semibold text-slate-900">{act.title}</td>
-                          <td className="py-3 px-4 text-slate-500">
-                            {act.startAt
-                              ? new Date(act.startAt).toLocaleDateString("en-IN", {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                })
-                              : "TBD"}
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="space-y-1 min-w-[140px]">
-                              <div className="flex items-center justify-between text-[11px]">
-                                <span className="text-emerald-700 font-semibold">
-                                  {accepted} / {invited} accepted
-                                </span>
-                                {invited > 0 && (
-                                  <span className="text-slate-400 font-mono">{rsvpPercent}%</span>
-                                )}
-                              </div>
-                              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                                <div
-                                  className="h-full rounded-full bg-emerald-500 transition-all"
-                                  style={{ width: `${rsvpPercent}%` }}
-                                />
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                              {act.status}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                {/* Mobile Cards (< 768px) */}
+                <div className="md:hidden space-y-2.5">
+                  {cellActivities.map((act) => {
+                    const invited = act.invitedCount || 0;
+                    const accepted = act.acceptedCount || 0;
+                    const rsvpPercent =
+                      invited > 0 ? Math.min(100, Math.round((accepted / invited) * 100)) : 0;
+                    return (
+                      <div
+                        key={act.activityId}
+                        className="border border-slate-200 rounded-xl p-3.5 bg-slate-50/40 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-semibold text-slate-900">{act.title}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {formatActivityDate(act.startAt)}
+                            </p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 shrink-0">
+                            {act.status}
+                          </span>
+                        </div>
+                        {renderRsvpProgress(invited, accepted, rsvpPercent)}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table (>= 768px) */}
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Your next activities table"
+                  className="hidden md:block overflow-x-auto border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5D5FEF]/30"
+                >
+                  <table className="w-full text-left text-sm border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                        <th scope="col" className="py-2.5 px-4">
+                          Activity
+                        </th>
+                        <th scope="col" className="py-2.5 px-4">
+                          Date
+                        </th>
+                        <th scope="col" className="py-2.5 px-4">
+                          Alumni RSVPs
+                        </th>
+                        <th scope="col" className="py-2.5 px-4 text-right">
+                          Status
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-medium text-xs">
+                      {cellActivities.map((act) => {
+                        const invited = act.invitedCount || 0;
+                        const accepted = act.acceptedCount || 0;
+                        const rsvpPercent =
+                          invited > 0 ? Math.min(100, Math.round((accepted / invited) * 100)) : 0;
+                        return (
+                          <tr key={act.activityId}>
+                            <td className="py-3 px-4 font-semibold text-slate-900">{act.title}</td>
+                            <td className="py-3 px-4 text-slate-500">
+                              {formatActivityDate(act.startAt)}
+                            </td>
+                            <td className="py-3 px-4">
+                              {renderRsvpProgress(invited, accepted, rsvpPercent)}
+                            </td>
+                            <td className="py-3 px-4 text-right">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                                {act.status}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
 

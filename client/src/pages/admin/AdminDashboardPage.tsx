@@ -515,37 +515,85 @@ export const AdminDashboardPage: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                  <table className="w-full text-left text-sm border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                        <th className="py-2.5 px-4">Activity</th>
-                        <th className="py-2.5 px-4">Cell</th>
-                        <th className="py-2.5 px-4">When</th>
-                        <th className="py-2.5 px-4 text-right">Alumni responses</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-medium text-xs">
-                      {activities.slice(0, 5).map((act) => (
-                        <tr key={act.activityId}>
-                          <td className="py-3 px-4 font-semibold text-slate-900">{act.title}</td>
-                          <td className="py-3 px-4 text-slate-600">{act.cellName || "General"}</td>
-                          <td className="py-3 px-4 text-slate-500">
+                <>
+                  {/* Mobile Cards (< 768px) */}
+                  <div className="md:hidden space-y-2.5">
+                    {activities.slice(0, 5).map((act) => (
+                      <div
+                        key={act.activityId}
+                        className="border border-slate-200 rounded-xl p-3.5 bg-slate-50/40 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-slate-900 leading-snug">
+                            {act.title}
+                          </p>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                            {act.acceptedCount || 0} / {act.invitedCount || 0} accepted
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span>{act.cellName || "General"}</span>
+                          <span>
                             {act.startAt
                               ? new Date(act.startAt).toLocaleDateString("en-IN", {
                                   day: "numeric",
                                   month: "short",
                                 })
                               : "TBD"}
-                          </td>
-                          <td className="py-3 px-4 text-right font-semibold text-emerald-700">
-                            {act.acceptedCount || 0} accepted / {act.invitedCount || 0} sent
-                          </td>
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Table (>= 768px) */}
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Coming up on campus table"
+                    className="hidden md:block overflow-x-auto border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5D5FEF]/30"
+                  >
+                    <table className="w-full text-left text-sm border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                          <th scope="col" className="py-2.5 px-4">
+                            Activity
+                          </th>
+                          <th scope="col" className="py-2.5 px-4">
+                            Cell
+                          </th>
+                          <th scope="col" className="py-2.5 px-4">
+                            When
+                          </th>
+                          <th scope="col" className="py-2.5 px-4 text-right">
+                            Alumni responses
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-medium text-xs">
+                        {activities.slice(0, 5).map((act) => (
+                          <tr key={act.activityId}>
+                            <td className="py-3 px-4 font-semibold text-slate-900">{act.title}</td>
+                            <td className="py-3 px-4 text-slate-600">
+                              {act.cellName || "General"}
+                            </td>
+                            <td className="py-3 px-4 text-slate-500">
+                              {act.startAt
+                                ? new Date(act.startAt).toLocaleDateString("en-IN", {
+                                    day: "numeric",
+                                    month: "short",
+                                  })
+                                : "TBD"}
+                            </td>
+                            <td className="py-3 px-4 text-right font-semibold text-emerald-700">
+                              {act.acceptedCount || 0} accepted / {act.invitedCount || 0} sent
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
 
