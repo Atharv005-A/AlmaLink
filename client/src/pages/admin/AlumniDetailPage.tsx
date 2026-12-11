@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Role } from "@almalink/shared";
 import { getStoredUser } from "@/lib/auth-storage";
@@ -13,7 +13,6 @@ import {
   ToggleAlumniStatusModal,
 } from "@/components/modules/alumni/AdminAlumniActionModals";
 import {
-  ArrowLeft,
   GraduationCap,
   Mail,
   Phone,
@@ -104,68 +103,58 @@ export const AlumniDetailPage: React.FC = () => {
         />
 
         <main className="flex-1 p-6 sm:p-8 space-y-6 max-w-[1280px] w-full">
-          {/* Back link & Admin Actions Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <Link
-              to={`${workspaceBase}/alumni`}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Back to Alumni Directory</span>
-            </Link>
-
-            {isAdmin && profile && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActionError(null);
-                    setActiveModal("edit");
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
-                >
-                  <Edit3 className="h-3.5 w-3.5 text-brand-iris" />
-                  <span>Edit Profile</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActionError(null);
-                    setSelectedParticipationId(profile.participations[0]?.participationId ?? null);
-                    setActiveModal("points");
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 shadow-xs transition-colors"
-                >
-                  <Award className="h-3.5 w-3.5 text-amber-600" />
-                  <span>Adjust Points</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActionError(null);
-                    setActiveModal("status");
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold shadow-xs transition-colors ${
-                    profile.userStatus === "ARCHIVED"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                      : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                  }`}
-                >
-                  {profile.userStatus === "ARCHIVED" ? (
-                    <>
-                      <UserCheck className="h-3.5 w-3.5" />
-                      <span>Reactivate Account</span>
-                    </>
-                  ) : (
-                    <>
-                      <UserX className="h-3.5 w-3.5" />
-                      <span>Deactivate Account</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
-          </div>
+          {/* Admin Actions Bar */}
+          {isAdmin && profile && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActionError(null);
+                  setActiveModal("edit");
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+              >
+                <Edit3 className="h-3.5 w-3.5 text-brand-iris" />
+                <span>Edit Profile</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActionError(null);
+                  setSelectedParticipationId(profile.participations[0]?.participationId ?? null);
+                  setActiveModal("points");
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 shadow-xs transition-colors"
+              >
+                <Award className="h-3.5 w-3.5 text-amber-600" />
+                <span>Adjust Points</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActionError(null);
+                  setActiveModal("status");
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold shadow-xs transition-colors ${
+                  profile.userStatus === "ARCHIVED"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                    : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                }`}
+              >
+                {profile.userStatus === "ARCHIVED" ? (
+                  <>
+                    <UserCheck className="h-3.5 w-3.5" />
+                    <span>Reactivate Account</span>
+                  </>
+                ) : (
+                  <>
+                    <UserX className="h-3.5 w-3.5" />
+                    <span>Deactivate Account</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
 
           {feedbackBanner && (
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between">
