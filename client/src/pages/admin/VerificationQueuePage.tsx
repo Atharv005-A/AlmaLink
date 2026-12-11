@@ -30,8 +30,9 @@ export const VerificationQueuePage: React.FC = () => {
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const limit = 10;
 
-  // Available graduation year batches
-  const batches = ["ALL", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018"];
+  // Dynamic graduation year batches based on current calendar year
+  const currentYear = new Date().getFullYear();
+  const batches = ["ALL", ...Array.from({ length: 9 }, (_, idx) => String(currentYear - idx))];
 
   // TanStack Query Hook with 30s cache & keepPreviousData
   const { data, isLoading, isFetching, isError, refetch } = useVerificationQueue({
