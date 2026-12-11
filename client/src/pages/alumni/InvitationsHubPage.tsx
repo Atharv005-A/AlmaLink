@@ -52,12 +52,19 @@ export const InvitationsHubPage: React.FC = () => {
   const alumnus = {
     alumniId: profile?.alumniId ?? storedUser?.alumniId ?? storedUser?.userId ?? 0,
     fullName: profile?.fullName || storedUser?.fullName || "Alumnus",
-    program: profile?.program || storedUser?.program || "MCA",
-    graduationYear:
-      profile?.graduationYear || storedUser?.graduationYear || new Date().getFullYear(),
-    organization: profile?.organization || "IMCC Alumni Network",
+    program: profile?.program || storedUser?.program || null,
+    graduationYear: profile?.graduationYear || storedUser?.graduationYear || null,
+    organization: profile?.organization || null,
     designation: profile?.designation || "Verified Alumnus",
   };
+  const alumnusMeta = [
+    alumnus.program && alumnus.graduationYear
+      ? `${alumnus.program} Class of ${alumnus.graduationYear}`
+      : alumnus.program || (alumnus.graduationYear ? `Class of ${alumnus.graduationYear}` : null),
+    alumnus.organization,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   // ── Fetch Invitations ──
   const { data: invitations = [], isLoading } = useAlumniInvitations(alumnus.alumniId);
@@ -147,8 +154,8 @@ export const InvitationsHubPage: React.FC = () => {
               </h1>
               <p className="text-xs text-slate-500">
                 Welcome back,{" "}
-                <span className="font-semibold text-slate-800">{alumnus.fullName}</span> (
-                {alumnus.program} Class of {alumnus.graduationYear} · {alumnus.organization})
+                <span className="font-semibold text-slate-800">{alumnus.fullName}</span>
+                {alumnusMeta ? ` (${alumnusMeta})` : ""}
               </p>
             </div>
           </div>
