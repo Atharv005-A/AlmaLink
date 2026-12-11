@@ -13,11 +13,10 @@
  */
 
 import React, { useState, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import {
-  ArrowLeft,
   Search,
   Send,
   Calendar,
@@ -48,7 +47,11 @@ function formatDate(isoString: string): string {
 export const FindAndInvitePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const activityId = id ? parseInt(id, 10) : 0;
+  const isFromInvitations =
+    (location.state as { from?: string } | null)?.from === "invitations" ||
+    new URLSearchParams(location.search).get("from") === "invitations";
 
   // ── Fetch current activity & matchmaking list ──
   const { data: activity } = useActivity(activityId || undefined);
@@ -66,7 +69,7 @@ export const FindAndInvitePage: React.FC = () => {
     new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]
   );
   const [customMessage, setCustomMessage] = useState(
-    "We are delighted to invite you back to MES IMCC Pune to share your valuable industry insights with our MCA students."
+    "We are delighted to invite you back to MES IMCC Pune to share your industry insights and experience with our students."
   );
   const [sendEmail, setSendEmail] = useState(true);
   const [sendWhatsapp, setSendWhatsapp] = useState(true);
@@ -137,43 +140,48 @@ export const FindAndInvitePage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F6F7FA] flex flex-col lg:flex-row">
       {/* 1. Left Persistent Sidebar (Figma Frame 3314:45305 & 3314:45957) */}
-      <AdminSidebar activeNav="activities" />
+      <AdminSidebar activeNav={isFromInvitations ? "invitations" : "activities"} />
 
       {/* 2. Right Workspace Area */}
       <div className="flex-1 flex flex-col min-w-0">
         <AdminHeader
-          breadcrumbs={[
-            { label: "Workspace", href: "/coordinator/dashboard" },
-            { label: "Activities", href: "/coordinator/activities" },
-            { label: activity?.title || "Find & Invite Alumni" },
-          ]}
+          breadcrumbs={
+            isFromInvitations
+              ? [
+                  { label: "Workspace", href: "/coordinator/dashboard" },
+                  {
+                    label: "Invitations",
+                    href: activityId
+                      ? `/coordinator/activities/${activityId}/invitations`
+                      : "/coordinator/invitations",
+                  },
+                  { label: activity?.title || "Find & Invite Alumni" },
+                ]
+              : [
+                  { label: "Workspace", href: "/coordinator/dashboard" },
+                  { label: "Activities", href: "/coordinator/activities" },
+                  { label: activity?.title || "Find & Invite Alumni" },
+                ]
+          }
         />
 
         <main className="flex-1 space-y-6 pb-28">
           {/* ── Top Header ─────────────────────────────────────────────────── */}
           <div className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => navigate("/coordinator/activities")}
-                  className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition-colors"
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </button>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-brand-iris">
-                      {activity?.categoryName ?? "Event"}
-                    </span>
-                    <span className="text-slate-300">·</span>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Tag Matchmaking
-                    </span>
-                  </div>
-                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
-                    {activity?.title ?? "Find & Invite Alumni"}
-                  </h1>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-brand-iris">
+                    {activity?.categoryName ?? "Event"}
+                  </span>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Tag Matchmaking
+                  </span>
                 </div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
+                  {activity?.title ?? "Find & Invite Alumni"}
+                </h1>
               </div>
 
               <div className="flex items-center gap-2">
@@ -345,7 +353,8 @@ export const FindAndInvitePage: React.FC = () => {
                               {alumnus.fullName}
                             </h3>
                             <p className="text-xs text-slate-500 font-medium mt-0.5">
-                              {alumnus.program || "MCA"} Class of {alumnus.graduationYear} ·{" "}
+                              {alumnus.program ? `${alumnus.program} · ` : ""}Class of{" "}
+                              {alumnus.graduationYear} ·{" "}
                               <span className="text-slate-800 font-semibold">
                                 {alumnus.organization}
                               </span>
