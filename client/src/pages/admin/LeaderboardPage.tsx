@@ -16,6 +16,7 @@ import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { useLeaderboard, LeaderboardEntryDTO } from "@/api/awards.api";
 import { useCells } from "@/api/staff-cells.api";
 import { getStoredUser } from "@/lib/auth-storage";
+import { getCurrentAcademicYear, getRecentAcademicYears } from "@/lib/utils";
 import {
   Trophy,
   Award,
@@ -33,7 +34,9 @@ import {
 } from "lucide-react";
 
 export const LeaderboardPage: React.FC = () => {
-  const [academicYear, setAcademicYear] = useState<string>("2026-27");
+  const recentAcademicYears = useMemo(() => getRecentAcademicYears(3), []);
+  const currentAcademicYear = recentAcademicYears[0] || getCurrentAcademicYear();
+  const [academicYear, setAcademicYear] = useState<string>(currentAcademicYear);
   const [selectedCellId, setSelectedCellId] = useState<number | "ALL">("ALL");
   const [batchFilter, setBatchFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -59,9 +62,10 @@ export const LeaderboardPage: React.FC = () => {
     batch: batchParam,
   });
 
-  // Dynamic batch list combining standard recent years + any batches present in leaderboard
+  // Dynamic batch list combining recent graduation years + any batches present in leaderboard
   const availableBatches = useMemo(() => {
-    const years = new Set<number>([2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018]);
+    const currentYear = new Date().getFullYear();
+    const years = new Set<number>(Array.from({ length: 8 }, (_, idx) => currentYear - idx));
     leaderboard.forEach((item) => {
       if (item.graduationYear) years.add(item.graduationYear);
     });
@@ -227,9 +231,11 @@ export const LeaderboardPage: React.FC = () => {
                     onChange={(e) => setAcademicYear(e.target.value)}
                     className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
-                    <option value="2026-27">2026-27 (Current)</option>
-                    <option value="2025-26">2025-26</option>
-                    <option value="2024-25">2024-25</option>
+                    {recentAcademicYears.map((yr, idx) => (
+                      <option key={yr} value={yr}>
+                        {idx === 0 ? `${yr} (Current)` : yr}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
