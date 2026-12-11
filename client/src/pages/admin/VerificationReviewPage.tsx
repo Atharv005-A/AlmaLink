@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { verificationsApi, VerificationDetailResponse } from "@/api/verifications.api";
@@ -7,7 +7,7 @@ import { getStoredUser } from "@/lib/auth-storage";
 import { Button } from "@/components/ui/button";
 import { ProfileDetailSkeleton } from "@/components/ui/skeleton";
 import { getErrorMessage } from "@/lib/utils";
-import { ArrowLeft, CheckCircle2, AlertCircle, XCircle, Send } from "lucide-react";
+import { CheckCircle2, AlertCircle, XCircle, Send } from "lucide-react";
 
 export const VerificationReviewPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -154,12 +154,6 @@ export const VerificationReviewPage: React.FC = () => {
             <p className="text-sm text-slate-500 max-w-sm mt-1">
               The requested registration may have been removed or does not exist.
             </p>
-            <Link to="/admin/verifications" className="mt-4">
-              <Button variant="outline" className="gap-2">
-                <ArrowLeft className="h-4 w-4" />
-                <span>Back to queue</span>
-              </Button>
-            </Link>
           </div>
         </div>
       </div>
@@ -213,13 +207,6 @@ export const VerificationReviewPage: React.FC = () => {
           {/* Header Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
             <div>
-              <Link
-                to="/admin/verifications"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors mb-2"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Back to verification queue</span>
-              </Link>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
                 Review alumni registration
               </h1>
