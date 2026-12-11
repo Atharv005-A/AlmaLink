@@ -148,12 +148,15 @@ export const AlumniProfilePage: React.FC = () => {
     return Math.min(100, score);
   }, [organization, designation, industry, linkedinUrl, skills, areasOfExpertise]);
 
-  const initials = (user.fullName || "Aarav Deshmukh")
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = user.fullName
+    ? user.fullName
+        .split(" ")
+        .filter(Boolean)
+        .map((n) => n[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "AM";
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex">
@@ -424,7 +427,14 @@ export const AlumniProfilePage: React.FC = () => {
                         {user.fullName}
                       </p>
                       <p className="text-xs text-slate-500">
-                        AL-0108 · {user.program || "MCA"} {user.graduationYear || 2018}
+                        {[
+                          profileData?.alumniId
+                            ? `AL-${String(profileData.alumniId).padStart(4, "0")}`
+                            : null,
+                          [user.program, user.graduationYear].filter(Boolean).join(" ") || null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         Verified

@@ -8,6 +8,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "./client";
+import { getCurrentAcademicYear } from "@/lib/utils";
 import {
   LeaderboardEntryDTO,
   AwardNominationDTO,
@@ -74,7 +75,7 @@ export function useCreateNomination() {
   });
 }
 
-export function useAwardShortlist(academicYear = "2026-27") {
+export function useAwardShortlist(academicYear = getCurrentAcademicYear()) {
   return useQuery<AwardNominationDTO[]>({
     queryKey: [SHORTLIST_QUERY_KEY, academicYear],
     queryFn: async () => {
@@ -113,7 +114,7 @@ export function useUpdateShortlist() {
   });
 }
 
-export function useVotingStatus(academicYear = "2026-27") {
+export function useVotingStatus(academicYear = getCurrentAcademicYear()) {
   return useQuery<{
     hasVoted: boolean;
     votedNominationId?: number;
@@ -174,7 +175,7 @@ export function useConfirmAwardWinner() {
   });
 }
 
-export function useAwardWinner(academicYear = "2026-27") {
+export function useAwardWinner(academicYear = getCurrentAcademicYear()) {
   return useQuery<AwardNominationDTO | null>({
     queryKey: [WINNER_QUERY_KEY, academicYear],
     queryFn: async () => {

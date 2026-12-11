@@ -27,7 +27,7 @@ import React, { useState, KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, X, Plus, Loader2, GraduationCap } from "lucide-react";
+import { X, Plus, Loader2, GraduationCap } from "lucide-react";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 
@@ -138,6 +138,13 @@ const inputClass = cn(
   "transition-all"
 );
 
+// ─── Convert HTML datetime-local ("YYYY-MM-DDTHH:mm") to ISO-8601 UTC string ──
+function toIsoDateTime(value: string): string {
+  if (!value) return "";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
+}
+
 // ─── Main Page Component ───────────────────────────────────────────────────────
 export const CreateActivityPage: React.FC = () => {
   const navigate = useNavigate();
@@ -147,6 +154,7 @@ export const CreateActivityPage: React.FC = () => {
 
   // ── Mutation hook for creating the activity ──
   const { mutate: createActivity, isPending: isCreating } = useCreateActivity();
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // ── Session & Cell Context ──
   const user = getStoredUser();
@@ -160,6 +168,7 @@ export const CreateActivityPage: React.FC = () => {
     register, // Connects <input> fields to the form
     control, // For custom components (Controller) like TagInput
     handleSubmit, // Wraps onSubmit with validation
+    setError,
     formState: { errors }, // Contains per-field error messages
   } = useForm<CreateActivityInput>({
     resolver: zodResolver(createActivitySchema),
@@ -172,10 +181,24 @@ export const CreateActivityPage: React.FC = () => {
 
   // ── Form submit handler ──
   const onSubmit = (data: CreateActivityInput) => {
+    setSubmitError(null);
+    if (new Date(data.endAt) <= new Date(data.startAt)) {
+      setError("endAt", {
+        type: "validate",
+        message: "End date and time must be after start date and time",
+      });
+      return;
+    }
+
     createActivity(data, {
       onSuccess: () => {
         // After creation, go back to the coordinator activities list
         navigate("/coordinator/activities");
+      },
+      onError: (err) => {
+        setSubmitError(
+          err instanceof Error ? err.message : "Failed to create event. Please try again."
+        );
       },
     });
   };
@@ -198,20 +221,11 @@ export const CreateActivityPage: React.FC = () => {
         <main className="flex-1 space-y-6">
           {/* ── Page Header ───────────────────────────────────────────────── */}
           <div className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-5">
-            <div className="flex items-center gap-3">
-              {/* Back button */}
-              <button
-                onClick={() => navigate(-1)}
-                className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </button>
-              <div>
-                <h1 className="text-xl font-bold text-slate-900">Add New Event</h1>
-                <p className="text-sm text-slate-500 mt-0.5">
-                  {resolvedCellName} · Activity will be saved as Draft
-                </p>
-              </div>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">Add New Event</h1>
+              <p className="text-sm text-slate-500 mt-0.5">
+                {resolvedCellName} · Activity will be saved as Draft
+              </p>
             </div>
           </div>
 
@@ -292,14 +306,14 @@ export const CreateActivityPage: React.FC = () => {
                   <Field label="Start Date & Time" required error={errors.startAt?.message}>
                     <input
                       type="datetime-local"
-                      {...register("startAt")}
+                      {...register("startAt", { setValueAs: toIsoDateTime })}
                       className={cn(inputClass, errors.startAt && "border-rose-300")}
                     />
                   </Field>
                   <Field label="End Date & Time" required error={errors.endAt?.message}>
                     <input
                       type="datetime-local"
-                      {...register("endAt")}
+                      {...register("endAt", { setValueAs: toIsoDateTime })}
                       className={cn(inputClass, errors.endAt && "border-rose-300")}
                     />
                   </Field>
@@ -414,6 +428,13 @@ export const CreateActivityPage: React.FC = () => {
                   </div>
                 </Field>
               </div>
+
+              {/* ── Submit Error Banner ─────────────────────────────────────── */}
+              {submitError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+                  {submitError}
+                </div>
+              )}
 
               {/* ── Submit Actions ─────────────────────────────────────────── */}
               <div className="flex flex-col sm:flex-row gap-3 pb-8">

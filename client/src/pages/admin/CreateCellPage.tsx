@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { useCreateCell, useStaffList } from "@/api/staff-cells.api";
@@ -73,24 +73,14 @@ export const CreateCellPage: React.FC = () => {
 
         <main className="flex-1 p-6 sm:p-8 max-w-7xl w-full mx-auto space-y-6">
           {/* Top Title & Header Section */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+          <div className="pb-2">
             <div className="space-y-1">
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
                 Create an engagement cell
               </h1>
               <p className="text-xs sm:text-sm text-slate-500">
-                Admin-only setup · Example state from the initial five-cell onboarding
+                Admin-only setup · Configure a college cell and assign its coordinator scope
               </p>
-            </div>
-
-            <div>
-              <button
-                onClick={() => navigate("/admin/staff?tab=cells")}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all shadow-xs"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>Back to cells</span>
-              </button>
             </div>
           </div>
 

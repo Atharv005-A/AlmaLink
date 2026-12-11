@@ -28,6 +28,7 @@ import {
 import { useCells } from "@/api/staff-cells.api";
 import { alumniDirectoryApi } from "@/api/alumni-directory.api";
 import { getStoredUser } from "@/lib/auth-storage";
+import { getCurrentAcademicYear } from "@/lib/utils";
 import { AwardNominationStatus } from "@almalink/shared";
 import {
   Award,
@@ -45,18 +46,19 @@ import {
 
 export const AwardsManagementPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"NOMINATIONS" | "VOTING" | "WINNER">("NOMINATIONS");
-  const academicYear = "2026-27";
+  const academicYear = getCurrentAcademicYear();
 
   // Nomination form modal state
   const [isNominateModalOpen, setIsNominateModalOpen] = useState(false);
-  const [nomAlumniId, setNomAlumniId] = useState<number>(1);
-  const [nomCellId, setNomCellId] = useState<number>(1);
+  const [nomAlumniId, setNomAlumniId] = useState<number>(0);
+  const [nomCellId, setNomCellId] = useState<number>(0);
   const [nomJustification, setNomJustification] = useState<string>("");
   const [formError, setFormError] = useState<string | null>(null);
 
   // Voting state
   const [selectedBallotId, setSelectedBallotId] = useState<number | null>(null);
   const [voteSuccessMsg, setVoteSuccessMsg] = useState<string | null>(null);
+  const [voteErrorMsg, setVoteErrorMsg] = useState<string | null>(null);
 
   const currentUser = getStoredUser();
   const isCoordinator = currentUser?.role === "CELL_COORDINATOR";
@@ -123,6 +125,7 @@ export const AwardsManagementPage: React.FC = () => {
   // Handle Voting
   const handleCastVote = async () => {
     if (!selectedBallotId) return;
+    setVoteErrorMsg(null);
     try {
       await castVoteMutation.mutateAsync({
         nominationId: selectedBallotId,
@@ -130,7 +133,7 @@ export const AwardsManagementPage: React.FC = () => {
       });
       setVoteSuccessMsg("Your official vote has been recorded. Thank you for participating!");
     } catch (err: any) {
-      alert(err.message || "Could not cast vote");
+      setVoteErrorMsg(err.message || "Could not cast vote");
     }
   };
 
@@ -144,11 +147,12 @@ export const AwardsManagementPage: React.FC = () => {
       return;
     }
 
+    setVoteErrorMsg(null);
     try {
       await confirmWinnerMutation.mutateAsync({ nominationId });
       setActiveTab("WINNER");
     } catch (err: any) {
-      alert(err.message || "Failed to confirm winner");
+      setVoteErrorMsg(err.message || "Failed to confirm winner");
     }
   };
 
@@ -399,6 +403,22 @@ export const AwardsManagementPage: React.FC = () => {
                 </div>
               )}
 
+              {voteErrorMsg && (
+                <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium rounded-xl flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{voteErrorMsg}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setVoteErrorMsg(null)}
+                    className="font-semibold text-rose-700 hover:underline shrink-0"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
               {/* Shortlist Finalists Ballot Cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {shortlist.map((candidate) => {
@@ -591,7 +611,7 @@ export const AwardsManagementPage: React.FC = () => {
                       <div className="pt-8 flex items-end justify-between border-t border-slate-200 text-xs">
                         <div className="text-left space-y-1">
                           <div className="font-serif italic text-slate-700 font-bold text-sm">
-                            Dr. Anjali Joshi
+                            {currentUser?.fullName || "College Administration"}
                           </div>
                           <div className="text-[10px] text-slate-400">
                             Head of Department / Admin
@@ -606,9 +626,9 @@ export const AwardsManagementPage: React.FC = () => {
 
                         <div className="text-right space-y-1">
                           <div className="font-serif italic text-slate-700 font-bold text-sm">
-                            Dr. Santosh K. Patil
+                            Director, MES IMCC
                           </div>
-                          <div className="text-[10px] text-slate-400">Director</div>
+                          <div className="text-[10px] text-slate-400">Institutional Authority</div>
                           <div className="text-[10px] text-slate-400">MES IMCC, Pune</div>
                         </div>
                       </div>
@@ -633,13 +653,11 @@ export const AwardsManagementPage: React.FC = () => {
                         Print Certificate
                       </button>
                       <button
-                        onClick={() =>
-                          alert("Official certificate PDF downloaded: MES-IMCC-AWARD-2026-01.pdf")
-                        }
+                        onClick={() => window.print()}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-colors shadow-sm"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        Download Branded PDF
+                        Save as PDF
                       </button>
                     </div>
                   </div>

@@ -31,7 +31,7 @@ export const RegistrationPendingPage: React.FC = () => {
   const fullName = state.fullName || storedUser.fullName || "Alumnus";
   const firstName = fullName.trim().split(" ")[0] || "Alumnus";
   const email = state.email || storedUser.email || "";
-  const referenceId = state.referenceId || "AL-0005";
+  const [referenceId, setReferenceId] = useState<string>(state.referenceId || "");
 
   // Verification status state: defaults to PENDING
   const [verificationStatus, setVerificationStatus] = useState<string>("PENDING");
@@ -67,6 +67,9 @@ export const RegistrationPendingPage: React.FC = () => {
 
       if (res && res.verificationStatus) {
         setVerificationStatus(res.verificationStatus);
+        if (res.referenceId) {
+          setReferenceId(res.referenceId);
+        }
         if (res.verificationNote) {
           setVerificationNote(res.verificationNote);
         }

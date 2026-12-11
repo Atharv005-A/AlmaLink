@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import { clearAuthSession, getAuthToken, getStoredUser } from "@/lib/auth-storage";
+import { clearAuthSession, getStoredUser } from "@/lib/auth-storage";
 import {
   LoginInput,
   AlumniRegisterInput,
@@ -7,8 +7,6 @@ import {
   ResetPasswordInput,
   StaffOnboardingInput,
   UserSession,
-  Role,
-  UserStatus,
 } from "@almalink/shared";
 
 interface AuthResponse {
@@ -20,67 +18,6 @@ interface AuthResponse {
     alumniVerificationStatus?: string | null;
   };
 }
-
-// ─── Authentic MES IMCC Pune Demo Accounts (Offline / Preview Fallback) ──────
-const DEMO_ACCOUNTS: Record<
-  string,
-  { user: UserSession; token: string; alumniVerificationStatus?: string | null }
-> = {
-  "admin@imcc.mespune.in": {
-    user: {
-      userId: 1,
-      email: "admin@imcc.mespune.in",
-      fullName: "Dr. Anjali Joshi",
-      role: Role.COLLEGE_ADMIN,
-      status: UserStatus.ACTIVE,
-    },
-    token: "demo-jwt-token-admin",
-  },
-  "meera.tech@imcc.mespune.in": {
-    user: {
-      userId: 2,
-      email: "meera.tech@imcc.mespune.in",
-      fullName: "Prof. Meera Kulkarni",
-      role: Role.CELL_COORDINATOR,
-      cellId: 1,
-      status: UserStatus.ACTIVE,
-    },
-    token: "demo-jwt-token-meera",
-  },
-  "rajesh.place@imcc.mespune.in": {
-    user: {
-      userId: 3,
-      email: "rajesh.place@imcc.mespune.in",
-      fullName: "Prof. Rajesh Patil",
-      role: Role.CELL_COORDINATOR,
-      cellId: 2,
-      status: UserStatus.ACTIVE,
-    },
-    token: "demo-jwt-token-rajesh",
-  },
-  "aarav.deshmukh@persistent.com": {
-    user: {
-      userId: 4,
-      email: "aarav.deshmukh@persistent.com",
-      fullName: "Aarav Deshmukh",
-      role: Role.ALUMNI,
-      status: UserStatus.ACTIVE,
-    },
-    token: "demo-jwt-token-aarav",
-    alumniVerificationStatus: "VERIFIED",
-  },
-  "rohan.shinde@infosys.com": {
-    user: {
-      userId: 5,
-      email: "rohan.shinde@infosys.com",
-      fullName: "Rohan Shinde",
-      role: Role.ALUMNI,
-      status: UserStatus.ACTIVE,
-    },
-    token: "demo-jwt-token-rohan",
-    alumniVerificationStatus: "PENDING",
-  },
-};
 
 export const authApi = {
   registerAlumni: async (
@@ -138,64 +75,27 @@ export const authApi = {
   },
 
   login: async (credentials: LoginInput): Promise<AuthResponse["data"]> => {
-    try {
-      const res = await apiClient.post<AuthResponse>("/auth/login", credentials);
-      return res.data.data;
-    } catch (err: unknown) {
-      // Offline fallback ONLY when backend server is unreachable (never bypass real 401/403 auth errors)
-      const apiErr = err as Error & { status?: number; isNetworkError?: boolean };
-      const isServerUnreachable =
-        apiErr.isNetworkError || (apiErr.status !== undefined && apiErr.status >= 502);
-      const email = credentials.email.toLowerCase().trim();
-      const demo = DEMO_ACCOUNTS[email];
-      if (isServerUnreachable && demo) {
-        return demo;
-      }
-      throw err;
-    }
+    const res = await apiClient.post<AuthResponse>("/auth/login", credentials);
+    return res.data.data;
   },
 
   getActiveSession: async (): Promise<{
     user: UserSession;
     alumniVerificationStatus: string | null;
   }> => {
-    const token = getAuthToken();
     const stored = getStoredUser<UserSession & { alumniVerificationStatus?: string | null }>();
-
-    if (token?.startsWith("demo-jwt-token-") && stored) {
-      return {
-        user: stored,
-        alumniVerificationStatus: stored.alumniVerificationStatus ?? null,
+    const res = await apiClient.get<{
+      status: string;
+      data: {
+        user: UserSession;
+        alumniProfile?: { verificationStatus?: string | null } | null;
       };
-    }
-
-    try {
-      const res = await apiClient.get<{
-        status: string;
-        data: {
-          user: UserSession;
-          alumniProfile?: { verificationStatus?: string | null } | null;
-        };
-      }>("/auth/me");
-      return {
-        user: res.data.data.user,
-        alumniVerificationStatus:
-          res.data.data.alumniProfile?.verificationStatus ??
-          stored?.alumniVerificationStatus ??
-          null,
-      };
-    } catch (err: unknown) {
-      const apiErr = err as Error & { status?: number; isNetworkError?: boolean };
-      const isServerUnreachable =
-        apiErr.isNetworkError || (apiErr.status !== undefined && apiErr.status >= 502);
-      if (isServerUnreachable && token && stored) {
-        return {
-          user: stored,
-          alumniVerificationStatus: stored.alumniVerificationStatus ?? null,
-        };
-      }
-      throw err;
-    }
+    }>("/auth/me");
+    return {
+      user: res.data.data.user,
+      alumniVerificationStatus:
+        res.data.data.alumniProfile?.verificationStatus ?? stored?.alumniVerificationStatus ?? null,
+    };
   },
 
   getCurrentUser: async (): Promise<UserSession> => {

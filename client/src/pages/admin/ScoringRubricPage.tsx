@@ -95,10 +95,6 @@ export const ScoringRubricPage: React.FC = () => {
                   <span className="text-xs font-bold uppercase tracking-wider text-brand-iris">
                     Governance & Policy
                   </span>
-                  <span className="text-slate-300">·</span>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-brand-iris border border-brand-iris/20">
-                    Figma Frame 3314:46772
-                  </span>
                 </div>
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
                   Contribution Scoring Rubric

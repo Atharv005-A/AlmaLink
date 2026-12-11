@@ -7,12 +7,13 @@
  */
 
 import { Request, Response } from "express";
+import { getCurrentAcademicYear } from "@almalink/shared";
 import { AwardsService } from "../services/awards.service.js";
 
 // GET /api/leaderboard
 export async function getLeaderboard(req: Request, res: Response): Promise<void> {
   try {
-    const academicYear = (req.query.academicYear as string) || "2026-27";
+    const academicYear = (req.query.academicYear as string) || getCurrentAcademicYear();
     const cellId = req.query.cellId ? parseInt(req.query.cellId as string, 10) : undefined;
     const batch = req.query.batch ? parseInt(req.query.batch as string, 10) : undefined;
 
@@ -33,7 +34,7 @@ export async function getLeaderboard(req: Request, res: Response): Promise<void>
 // GET /api/awards/nominations
 export async function getNominations(req: Request, res: Response): Promise<void> {
   try {
-    const academicYear = (req.query.academicYear as string) || "2026-27";
+    const academicYear = (req.query.academicYear as string) || getCurrentAcademicYear();
     const cellId = req.query.cellId ? parseInt(req.query.cellId as string, 10) : undefined;
 
     const data = await AwardsService.getNominations({ academicYear, cellId });
@@ -72,7 +73,7 @@ export async function createNomination(req: Request, res: Response): Promise<voi
 // GET /api/awards/shortlist
 export async function getShortlist(req: Request, res: Response): Promise<void> {
   try {
-    const academicYear = (req.query.academicYear as string) || "2026-27";
+    const academicYear = (req.query.academicYear as string) || getCurrentAcademicYear();
     const data = await AwardsService.getShortlist(academicYear);
 
     res.status(200).json({
@@ -136,7 +137,7 @@ export async function castVote(req: Request, res: Response): Promise<void> {
 // GET /api/awards/voting-status
 export async function getVotingStatus(req: Request, res: Response): Promise<void> {
   try {
-    const academicYear = (req.query.academicYear as string) || "2026-27";
+    const academicYear = (req.query.academicYear as string) || getCurrentAcademicYear();
     const voterId = req.user?.userId ?? 1;
 
     const data = await AwardsService.getVotingStatus(academicYear, voterId);
@@ -185,7 +186,7 @@ export async function confirmWinner(req: Request, res: Response): Promise<void> 
 // GET /api/awards/winner
 export async function getWinner(req: Request, res: Response): Promise<void> {
   try {
-    const academicYear = (req.query.academicYear as string) || "2026-27";
+    const academicYear = (req.query.academicYear as string) || getCurrentAcademicYear();
     const data = await AwardsService.getWinner(academicYear);
 
     res.status(200).json({
