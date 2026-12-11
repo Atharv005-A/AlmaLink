@@ -65,3 +65,5 @@ export function formatRelativeTime(isoString: string, now: Date = new Date()): s
     year: "numeric",
   });
 }
+
+export { getCurrentAcademicYear, getRecentAcademicYears } from "@almalink/shared";
