@@ -16,7 +16,6 @@ import { useParams, useNavigate } from "react-router-dom";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import {
-  ArrowLeft,
   Mail,
   MessageSquare,
   Users,
@@ -125,51 +124,49 @@ export const InvitationTrackingPage: React.FC = () => {
           {/* ── Top Header ─────────────────────────────────────────────────── */}
           <div className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => navigate("/coordinator/activities")}
-                  className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition-colors"
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </button>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-brand-iris">
-                      {activity?.categoryName ?? "Event"}
-                    </span>
-                    <span className="text-slate-300">·</span>
-                    <span className="text-xs font-semibold text-slate-500">
-                      Invitation Tracking Roster
-                    </span>
-                  </div>
-                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
-                    {activity?.title ?? "Activity Invitations"}
-                  </h1>
-                  {allActivities.length > 1 && (
-                    <div className="mt-2 flex items-center gap-2">
-                      <span className="text-xs text-slate-400 font-medium">Select event:</span>
-                      <select
-                        value={activityId}
-                        onChange={(e) =>
-                          navigate(`/coordinator/activities/${e.target.value}/invitations`)
-                        }
-                        className="text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-iris/20 cursor-pointer transition-colors"
-                      >
-                        {allActivities.map((a) => (
-                          <option key={a.activityId} value={a.activityId}>
-                            {a.title} ({a.status})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-brand-iris">
+                    {activity?.categoryName ?? "Event"}
+                  </span>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-xs font-semibold text-slate-500">
+                    Invitation Tracking Roster
+                  </span>
                 </div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
+                  {activity?.title ?? "Activity Invitations"}
+                </h1>
+                {allActivities.length > 1 && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="text-xs text-slate-400 font-medium">Select event:</span>
+                    <select
+                      value={activityId}
+                      onChange={(e) =>
+                        navigate(`/coordinator/activities/${e.target.value}/invitations`)
+                      }
+                      className="text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-iris/20 cursor-pointer transition-colors"
+                    >
+                      {allActivities.map((a) => (
+                        <option key={a.activityId} value={a.activityId}>
+                          {a.title} ({a.status})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => navigate(`/coordinator/activities/${activityId}/invite`)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-iris text-white text-xs sm:text-sm font-semibold hover:bg-brand-iris/90 shadow-sm shadow-brand-iris/30 transition-all"
+                  onClick={() => {
+                    if (!activityId) return;
+                    navigate(`/coordinator/activities/${activityId}/invite?from=invitations`, {
+                      state: { from: "invitations" },
+                    });
+                  }}
+                  disabled={!activityId}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-iris text-white text-xs sm:text-sm font-semibold hover:bg-brand-iris/90 shadow-sm shadow-brand-iris/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <UserPlus className="h-4 w-4" />
                   Invite More Alumni
@@ -417,14 +414,15 @@ export const InvitationTrackingPage: React.FC = () => {
                   onClick={() =>
                     navigate(
                       activityId
-                        ? `/coordinator/activities/${activityId}/invite`
-                        : "/coordinator/activities"
+                        ? `/coordinator/activities/${activityId}/invite?from=invitations`
+                        : "/coordinator/activities/create",
+                      activityId ? { state: { from: "invitations" } } : undefined
                     )
                   }
                   className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-iris text-white text-xs font-semibold hover:bg-brand-iris/90"
                 >
                   <UserPlus className="h-4 w-4" />
-                  {activityId ? "Find & Invite Alumni" : "Go to Activities"}
+                  {activityId ? "Find & Invite Alumni" : "Create Event First"}
                 </button>
               </div>
             )}
