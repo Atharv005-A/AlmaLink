@@ -1,5 +1,4 @@
 import { apiClient } from "./client";
-import { getAuthToken } from "@/lib/auth-storage";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export interface NotificationItem {
@@ -21,11 +20,6 @@ export interface NotificationsResponse {
 
 export const notificationsApi = {
   getNotifications: async (): Promise<NotificationsResponse> => {
-    const token = getAuthToken();
-    if (token?.startsWith("demo-jwt-token-")) {
-      return { status: "success", data: [], unreadCount: 0 };
-    }
-
     const res = await apiClient.get<NotificationsResponse>("/notifications");
     return res.data;
   },
