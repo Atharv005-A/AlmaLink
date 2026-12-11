@@ -27,7 +27,7 @@ import React, { useState, KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, X, Plus, Loader2, GraduationCap } from "lucide-react";
+import { X, Plus, Loader2, GraduationCap } from "lucide-react";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 
@@ -198,20 +198,11 @@ export const CreateActivityPage: React.FC = () => {
         <main className="flex-1 space-y-6">
           {/* ── Page Header ───────────────────────────────────────────────── */}
           <div className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-5">
-            <div className="flex items-center gap-3">
-              {/* Back button */}
-              <button
-                onClick={() => navigate(-1)}
-                className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </button>
-              <div>
-                <h1 className="text-xl font-bold text-slate-900">Add New Event</h1>
-                <p className="text-sm text-slate-500 mt-0.5">
-                  {resolvedCellName} · Activity will be saved as Draft
-                </p>
-              </div>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">Add New Event</h1>
+              <p className="text-sm text-slate-500 mt-0.5">
+                {resolvedCellName} · Activity will be saved as Draft
+              </p>
             </div>
           </div>
 
