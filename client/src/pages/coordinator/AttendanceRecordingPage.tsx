@@ -24,7 +24,6 @@ import {
   MapPin,
   ExternalLink,
   Upload,
-  ArrowLeft,
   Loader2,
   Sparkles,
   Search,
@@ -196,47 +195,39 @@ export const AttendanceRecordingPage: React.FC = () => {
           {/* ── Top Header ─────────────────────────────────────────────────── */}
           <div className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => navigate("/coordinator/activities")}
-                  className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition-colors"
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </button>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-brand-iris">
-                      {activity?.categoryName ?? "Event"}
-                    </span>
-                    <span className="text-slate-300">·</span>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Module 6: Post-Event Attendance
-                    </span>
-                  </div>
-                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
-                    Attendance & Contribution Points
-                  </h1>
-
-                  {/* Active Event Dropdown Selector */}
-                  {allActivities.length > 0 && (
-                    <div className="mt-2 flex items-center gap-2">
-                      <span className="text-xs text-slate-400 font-medium">Select event:</span>
-                      <select
-                        value={activityId}
-                        onChange={(e) =>
-                          navigate(`/coordinator/activities/${e.target.value}/participation`)
-                        }
-                        className="text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-iris/20 cursor-pointer transition-colors"
-                      >
-                        {allActivities.map((a) => (
-                          <option key={a.activityId} value={a.activityId}>
-                            {a.title} ({a.status})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-brand-iris">
+                    {activity?.categoryName ?? "Event"}
+                  </span>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Post-Event Attendance
+                  </span>
                 </div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
+                  Attendance & Contribution Points
+                </h1>
+
+                {/* Active Event Dropdown Selector */}
+                {allActivities.length > 0 && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="text-xs text-slate-400 font-medium">Select event:</span>
+                    <select
+                      value={activityId}
+                      onChange={(e) =>
+                        navigate(`/coordinator/activities/${e.target.value}/participation`)
+                      }
+                      className="text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-iris/20 cursor-pointer transition-colors"
+                    >
+                      {allActivities.map((a) => (
+                        <option key={a.activityId} value={a.activityId}>
+                          {a.title} ({a.status})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-2">
