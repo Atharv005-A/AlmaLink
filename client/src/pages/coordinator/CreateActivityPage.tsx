@@ -138,6 +138,13 @@ const inputClass = cn(
   "transition-all"
 );
 
+// ─── Convert HTML datetime-local ("YYYY-MM-DDTHH:mm") to ISO-8601 UTC string ──
+function toIsoDateTime(value: string): string {
+  if (!value) return "";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
+}
+
 // ─── Main Page Component ───────────────────────────────────────────────────────
 export const CreateActivityPage: React.FC = () => {
   const navigate = useNavigate();
@@ -147,6 +154,7 @@ export const CreateActivityPage: React.FC = () => {
 
   // ── Mutation hook for creating the activity ──
   const { mutate: createActivity, isPending: isCreating } = useCreateActivity();
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // ── Session & Cell Context ──
   const user = getStoredUser();
@@ -160,6 +168,7 @@ export const CreateActivityPage: React.FC = () => {
     register, // Connects <input> fields to the form
     control, // For custom components (Controller) like TagInput
     handleSubmit, // Wraps onSubmit with validation
+    setError,
     formState: { errors }, // Contains per-field error messages
   } = useForm<CreateActivityInput>({
     resolver: zodResolver(createActivitySchema),
@@ -172,10 +181,24 @@ export const CreateActivityPage: React.FC = () => {
 
   // ── Form submit handler ──
   const onSubmit = (data: CreateActivityInput) => {
+    setSubmitError(null);
+    if (new Date(data.endAt) <= new Date(data.startAt)) {
+      setError("endAt", {
+        type: "validate",
+        message: "End date and time must be after start date and time",
+      });
+      return;
+    }
+
     createActivity(data, {
       onSuccess: () => {
         // After creation, go back to the coordinator activities list
         navigate("/coordinator/activities");
+      },
+      onError: (err) => {
+        setSubmitError(
+          err instanceof Error ? err.message : "Failed to create event. Please try again."
+        );
       },
     });
   };
@@ -283,14 +306,14 @@ export const CreateActivityPage: React.FC = () => {
                   <Field label="Start Date & Time" required error={errors.startAt?.message}>
                     <input
                       type="datetime-local"
-                      {...register("startAt")}
+                      {...register("startAt", { setValueAs: toIsoDateTime })}
                       className={cn(inputClass, errors.startAt && "border-rose-300")}
                     />
                   </Field>
                   <Field label="End Date & Time" required error={errors.endAt?.message}>
                     <input
                       type="datetime-local"
-                      {...register("endAt")}
+                      {...register("endAt", { setValueAs: toIsoDateTime })}
                       className={cn(inputClass, errors.endAt && "border-rose-300")}
                     />
                   </Field>
@@ -405,6 +428,13 @@ export const CreateActivityPage: React.FC = () => {
                   </div>
                 </Field>
               </div>
+
+              {/* ── Submit Error Banner ─────────────────────────────────────── */}
+              {submitError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+                  {submitError}
+                </div>
+              )}
 
               {/* ── Submit Actions ─────────────────────────────────────────── */}
               <div className="flex flex-col sm:flex-row gap-3 pb-8">
