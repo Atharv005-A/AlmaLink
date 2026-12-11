@@ -31,9 +31,13 @@ export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
   const parsed = getStoredUser();
   const user = {
     fullName: profile?.fullName || parsed?.fullName || "Alumni Member",
-    program: profile?.program || parsed?.program || "MCA",
-    graduationYear: profile?.graduationYear || parsed?.graduationYear || 2024,
+    program: profile?.program || parsed?.program || null,
+    graduationYear: profile?.graduationYear || parsed?.graduationYear || null,
   };
+  const memberSubtitle =
+    [user.program, user.graduationYear ? `Class of ${user.graduationYear}` : null]
+      .filter(Boolean)
+      .join(" · ") || "Alumni Member";
 
   const getInitials = (name?: string) => {
     if (!name) return "AM";
@@ -109,9 +113,7 @@ export const AlumniSidebar: React.FC<AlumniSidebarProps> = ({ activeNav }) => {
               <p className="text-xs font-semibold text-white truncate">
                 {user.fullName || "Alumni Member"}
               </p>
-              <p className="text-[10px] text-[#71778A] truncate mt-0.5">
-                {user.program || "MCA"} · Class of {user.graduationYear || 2024}
-              </p>
+              <p className="text-[10px] text-[#71778A] truncate mt-0.5">{memberSubtitle}</p>
             </div>
           </div>
           <button

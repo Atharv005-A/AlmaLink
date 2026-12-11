@@ -22,9 +22,13 @@ export const AlumniHeader: React.FC<AlumniHeaderProps> = ({
     fullName: profile?.fullName || storedUser?.fullName || "Alumni Member",
     email: profile?.email || storedUser?.email || "",
     role: storedUser?.role || "ALUMNI",
-    program: profile?.program || storedUser?.program || "MCA",
-    graduationYear: profile?.graduationYear || storedUser?.graduationYear || 2024,
+    program: profile?.program || storedUser?.program || null,
+    graduationYear: profile?.graduationYear || storedUser?.graduationYear || null,
   };
+  const memberSubtitle =
+    [user.program, user.graduationYear ? `Class of ${user.graduationYear}` : null]
+      .filter(Boolean)
+      .join(" · ") || "Alumni Member";
 
   const getInitials = (name?: string) => {
     if (!name) return "AM";
@@ -73,7 +77,7 @@ export const AlumniHeader: React.FC<AlumniHeaderProps> = ({
         <HeaderUserMenu
           initials={getInitials(user.fullName)}
           fullName={user.fullName || "Alumni Member"}
-          subtitle={`${user.program || "MCA"} · Class of ${user.graduationYear || 2024}`}
+          subtitle={memberSubtitle}
           email={user.email}
           menuItems={[
             {
