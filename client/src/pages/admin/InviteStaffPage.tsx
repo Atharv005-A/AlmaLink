@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, RotateCw, Send } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, RotateCw, Send } from "lucide-react";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { useCells, useInviteStaff, useResendInvite } from "@/api/staff-cells.api";
-import { getErrorMessage } from "@/lib/utils";
+import { getCurrentAcademicYear, getErrorMessage } from "@/lib/utils";
 
 export const InviteStaffPage: React.FC = () => {
   const navigate = useNavigate();
@@ -117,7 +117,7 @@ export const InviteStaffPage: React.FC = () => {
 
         <main className="flex-1 p-6 sm:p-8 max-w-7xl w-full mx-auto space-y-6">
           {/* Top Title & Header Section */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+          <div className="pb-2">
             <div className="space-y-1">
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
                 Invite a colleague
@@ -125,16 +125,6 @@ export const InviteStaffPage: React.FC = () => {
               <p className="text-xs sm:text-sm text-slate-500">
                 Create a college-managed account and assign the right level of access.
               </p>
-            </div>
-
-            <div>
-              <button
-                onClick={() => navigate("/admin/staff?tab=staff")}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all shadow-xs"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>Back to staff</span>
-              </button>
             </div>
           </div>
 
@@ -425,7 +415,7 @@ export const InviteStaffPage: React.FC = () => {
         {/* Footer */}
         <footer className="border-t border-slate-200 px-6 sm:px-8 py-4 bg-white text-[11px] text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2 mt-auto">
           <span>IMCC AlmaLink · MES, Pune</span>
-          <span>Academic year · 1 Jul 2026 – 30 Jun 2027</span>
+          <span>Academic session · {getCurrentAcademicYear()}</span>
         </footer>
       </div>
     </div>
