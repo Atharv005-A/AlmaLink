@@ -1,10 +1,9 @@
+import "dotenv/config";
 import express, { Request, Response } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import dotenv from "dotenv";
 import apiRouter from "./routes/index.js";
-
-dotenv.config();
+import { getJwtSecret } from "./services/auth.service.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -52,6 +51,8 @@ process.on("unhandledRejection", (reason) => {
 process.on("uncaughtException", (error) => {
   console.error("Uncaught Exception:", error);
 });
+
+getJwtSecret();
 
 app.listen(PORT, () => {
   console.log(`🚀 AlmaLink Server running on port ${PORT}`);

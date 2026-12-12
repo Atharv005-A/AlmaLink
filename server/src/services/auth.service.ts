@@ -3,9 +3,19 @@ import jwt, { SignOptions, Secret } from "jsonwebtoken";
 import { Response } from "express";
 import { JwtPayload, Role } from "@almalink/shared";
 
-const JWT_SECRET: Secret = process.env.JWT_SECRET || "almalink_fallback_jwt_secret_imcc_2026";
 const TOKEN_EXPIRY: SignOptions["expiresIn"] = "7d";
 export const AUTH_COOKIE_NAME = "almalink_session";
+
+/**
+ * Returns the configured JWT signing secret or fails loudly when missing.
+ */
+export function getJwtSecret(): Secret {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    throw new Error("JWT_SECRET environment variable is required and must be set in server/.env.");
+  }
+  return secret;
+}
 
 export class AuthService {
   /**
@@ -34,7 +44,7 @@ export class AuthService {
     },
     expiresIn: SignOptions["expiresIn"] = TOKEN_EXPIRY
   ): string {
-    return jwt.sign(payload, JWT_SECRET, {
+    return jwt.sign(payload, getJwtSecret(), {
       expiresIn,
     });
   }
@@ -43,8 +53,9 @@ export class AuthService {
    * Verifies and decodes a signed JWT token
    */
   static verifyToken(token: string): JwtPayload | null {
+    const secret = getJwtSecret();
     try {
-      return jwt.verify(token, JWT_SECRET) as JwtPayload;
+      return jwt.verify(token, secret) as JwtPayload;
     } catch {
       return null;
     }
@@ -57,7 +68,7 @@ export class AuthService {
     payload: Record<string, unknown>,
     expiresIn: SignOptions["expiresIn"] = "1h"
   ): string {
-    return jwt.sign(payload, JWT_SECRET, { expiresIn });
+    return jwt.sign(payload, getJwtSecret(), { expiresIn });
   }
 
   /**
