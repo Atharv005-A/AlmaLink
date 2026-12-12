@@ -143,10 +143,12 @@ export async function updateActivityStatus(req: Request, res: Response): Promise
       return;
     }
 
+    const clientOrigin = req.headers.origin || process.env.CLIENT_URL || "http://localhost:5173";
     const updated = await ActivitiesService.updateActivityStatus(
       activityId,
       status,
-      req.user!.userId
+      req.user!.userId,
+      clientOrigin
     );
 
     res.status(200).json({

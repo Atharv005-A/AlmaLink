@@ -396,10 +396,12 @@ export class VerificationsController {
         );
       });
 
+      const clientOrigin = req.headers.origin || process.env.CLIENT_URL || "http://localhost:5173";
       EmailService.sendAlumniChangesRequestedEmail(
         existing.user.email,
         existing.user.fullName,
-        message.trim()
+        message.trim(),
+        `${clientOrigin}/alumni/pending`
       ).catch((err) => console.error("[EMAIL ERROR] Failed to send changes email:", err));
 
       res.status(200).json({

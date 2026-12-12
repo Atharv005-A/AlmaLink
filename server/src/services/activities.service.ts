@@ -17,6 +17,7 @@
 
 import { prisma } from "../config/prisma.js";
 import { CreateActivityInput } from "@almalink/shared";
+import { EmailService } from "./email.service.js";
 
 // ─── Activity Category Seed Data (Real IMCC Pune Event Types) ───────────────
 // These categories map directly to the event types seen on mespune.in
@@ -146,7 +147,8 @@ export async function createActivity(data: CreateActivityInput, createdBy: numbe
 export async function updateActivityStatus(
   activityId: number,
   newStatus: string,
-  requestorId: number
+  _requestorId: number,
+  clientOrigin = process.env.CLIENT_URL || "http://localhost:5173"
 ) {
   // Allowed forward transitions only
   const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -169,10 +171,86 @@ export async function updateActivityStatus(
     throw new Error(`Cannot transition activity from ${activity.status} to ${newStatus}.`);
   }
 
-  return prisma.activity.update({
+  const updated = await prisma.activity.update({
     where: { activityId },
     data: { status: newStatus },
+    include: {
+      cell: { select: { name: true } },
+      category: { select: { name: true } },
+    },
   });
+
+  // Notify and email all active verified alumni when an event is posted (DRAFT -> PUBLISHED)
+  if (activity.status === "DRAFT" && newStatus === "PUBLISHED") {
+    broadcastPublishedEventToAllAlumni(updated, clientOrigin).catch((err) => {
+      console.error("[EMAIL ERROR] Failed to broadcast published event:", err);
+    });
+  }
+
+  return updated;
+}
+
+async function broadcastPublishedEventToAllAlumni(
+  activity: {
+    title: string;
+    description: string;
+    startAt: Date;
+    endAt: Date;
+    venue: string;
+    meetingLink: string | null;
+    pointsWeight: number;
+    cell?: { name: string } | null;
+    category?: { name: string } | null;
+  },
+  clientOrigin: string
+) {
+  const verifiedAlumni = await prisma.alumniProfile.findMany({
+    where: {
+      verificationStatus: "VERIFIED",
+      user: { status: "ACTIVE" },
+    },
+    include: {
+      user: {
+        select: {
+          userId: true,
+          fullName: true,
+          email: true,
+        },
+      },
+    },
+  });
+
+  if (verifiedAlumni.length === 0) return;
+
+  await prisma.notification.createMany({
+    data: verifiedAlumni.map((profile) => ({
+      userId: profile.user.userId,
+      title: `New Event Posted: ${activity.title}`,
+      message: `${activity.cell?.name || "IMCC"} published "${activity.title}" at ${activity.venue}.`,
+      type: "INFO",
+      link: "/alumni/invitations",
+    })),
+  });
+
+  const portalLink = `${clientOrigin}/alumni/home`;
+  await Promise.allSettled(
+    verifiedAlumni.map((profile) =>
+      EmailService.sendEventPostedAnnouncementEmail({
+        toEmail: profile.user.email,
+        toName: profile.user.fullName,
+        activityTitle: activity.title,
+        description: activity.description,
+        categoryName: activity.category?.name,
+        cellName: activity.cell?.name,
+        startAt: activity.startAt,
+        endAt: activity.endAt,
+        venue: activity.venue,
+        meetingLink: activity.meetingLink,
+        pointsWeight: activity.pointsWeight,
+        portalLink,
+      })
+    )
+  );
 }
 
 // ─── 6. Delete an activity (DRAFT only) ──────────────────────────────────────
