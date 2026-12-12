@@ -41,7 +41,12 @@ export async function getRecommendations(req: Request, res: Response): Promise<v
 export async function dispatch(req: Request, res: Response): Promise<void> {
   try {
     const senderUserId = req.user!.userId;
-    const result = await MatchmakingService.bulkDispatchInvitations(req.body, senderUserId);
+    const clientOrigin = req.headers.origin || process.env.CLIENT_URL || "http://localhost:5173";
+    const result = await MatchmakingService.bulkDispatchInvitations(
+      req.body,
+      senderUserId,
+      clientOrigin
+    );
 
     res.status(201).json({
       status: "success",

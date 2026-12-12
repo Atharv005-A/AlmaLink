@@ -14,6 +14,7 @@
  */
 
 import { prisma } from "../config/prisma.js";
+import { EmailService } from "./email.service.js";
 import {
   ActivityMatchScore,
   BulkDispatchInvitationsInput,
@@ -94,13 +95,25 @@ export async function getMatchRecommendations(activityId: number): Promise<Activ
 // ─── 2. Bulk Dispatch Invitations ────────────────────────────────────────────
 export async function bulkDispatchInvitations(
   payload: BulkDispatchInvitationsInput,
-  senderUserId: number
+  senderUserId: number,
+  clientOrigin = process.env.CLIENT_URL || "http://localhost:5173"
 ) {
-  const { activityId, alumniIds, expectedRole, responseDeadline, sendEmail, sendWhatsapp } =
-    payload;
+  const {
+    activityId,
+    alumniIds,
+    expectedRole,
+    responseDeadline,
+    customMessage,
+    sendEmail,
+    sendWhatsapp,
+  } = payload;
 
   const activity = await prisma.activity.findUnique({
     where: { activityId },
+    include: {
+      cell: { select: { name: true } },
+      category: { select: { name: true } },
+    },
   });
 
   if (!activity) {
@@ -109,23 +122,78 @@ export async function bulkDispatchInvitations(
 
   const deadlineDate = new Date(responseDeadline);
 
-  // Create invitation records in batch
-  const createdInvitations = await prisma.$transaction(
-    alumniIds.map((alumniId) =>
-      prisma.invitation.create({
-        data: {
-          activityId,
-          alumniId,
-          sentBy: senderUserId,
+  const invitedProfiles = await prisma.alumniProfile.findMany({
+    where: { alumniId: { in: alumniIds } },
+    include: {
+      user: {
+        select: {
+          userId: true,
+          fullName: true,
+          email: true,
+        },
+      },
+    },
+  });
+
+  // Create invitation records and in-app notifications atomically
+  const createdInvitations = await prisma.$transaction(async (tx) => {
+    const created = await Promise.all(
+      alumniIds.map((alumniId) =>
+        tx.invitation.create({
+          data: {
+            activityId,
+            alumniId,
+            sentBy: senderUserId,
+            expectedRole,
+            responseDeadline: deadlineDate,
+            sentViaEmail: sendEmail,
+            sentViaWhatsapp: sendWhatsapp,
+            status: "SENT",
+          },
+        })
+      )
+    );
+
+    if (invitedProfiles.length > 0) {
+      await tx.notification.createMany({
+        data: invitedProfiles.map((profile) => ({
+          userId: profile.user.userId,
+          title: `Invitation: ${activity.title}`,
+          message: `You are invited as ${expectedRole}. Please respond before ${deadlineDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}.`,
+          type: "INFO",
+          link: "/alumni/invitations",
+        })),
+      });
+    }
+
+    return created;
+  });
+
+  if (sendEmail && invitedProfiles.length > 0) {
+    const portalLink = `${clientOrigin}/alumni/invitations`;
+    Promise.allSettled(
+      invitedProfiles.map((profile) =>
+        EmailService.sendEventInvitationEmail({
+          toEmail: profile.user.email,
+          toName: profile.user.fullName,
+          activityTitle: activity.title,
+          categoryName: activity.category?.name,
+          cellName: activity.cell?.name,
+          startAt: activity.startAt,
+          endAt: activity.endAt,
+          venue: activity.venue,
+          meetingLink: activity.meetingLink,
           expectedRole,
           responseDeadline: deadlineDate,
-          sentViaEmail: sendEmail,
-          sentViaWhatsapp: sendWhatsapp,
-          status: "SENT",
-        },
-      })
-    )
-  );
+          pointsWeight: activity.pointsWeight,
+          customMessage,
+          portalLink,
+        })
+      )
+    ).catch((err) => {
+      console.error("[EMAIL ERROR] Failed while dispatching event invitation emails:", err);
+    });
+  }
 
   return createdInvitations;
 }
