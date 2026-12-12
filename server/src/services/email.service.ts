@@ -11,10 +11,79 @@ interface SendEmailParams {
   htmlContent: string;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatIstDateTime(isoOrDate: string | Date): string {
+  const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return String(isoOrDate);
+  return d.toLocaleString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+function formatIstDate(isoOrDate: string | Date): string {
+  const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return String(isoOrDate);
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+export interface EventInvitationEmailParams {
+  toEmail: string;
+  toName: string;
+  activityTitle: string;
+  categoryName?: string;
+  cellName?: string;
+  startAt: string | Date;
+  endAt: string | Date;
+  venue: string;
+  meetingLink?: string | null;
+  expectedRole: string;
+  responseDeadline: string | Date;
+  pointsWeight: number;
+  customMessage?: string | null;
+  portalLink: string;
+}
+
+export interface EventAnnouncementEmailParams {
+  toEmail: string;
+  toName: string;
+  activityTitle: string;
+  description: string;
+  categoryName?: string;
+  cellName?: string;
+  startAt: string | Date;
+  endAt: string | Date;
+  venue: string;
+  meetingLink?: string | null;
+  pointsWeight: number;
+  portalLink: string;
+}
+
 export class EmailService {
-  private static apiKey = process.env.BREVO_API_KEY || "";
-  private static senderEmail = process.env.BREVO_SENDER_EMAIL || "alumni@imcc.mespune.in";
-  private static senderName = process.env.BREVO_SENDER_NAME || "MES IMCC AlmaLink";
+  private static getConfig() {
+    const apiKey = (process.env.BREVO_API_KEY || "").trim();
+    const senderEmail = (process.env.BREVO_SENDER_EMAIL || "alumni@imcc.mespune.in").trim();
+    const senderName = (process.env.BREVO_SENDER_NAME || "MES IMCC AlmaLink").trim();
+    return { apiKey, senderEmail, senderName };
+  }
 
   /**
    * Dispatches a transactional email via Brevo REST API
@@ -25,13 +94,15 @@ export class EmailService {
     subject,
     htmlContent,
   }: SendEmailParams): Promise<boolean> {
-    const isConfigured = this.apiKey && this.apiKey !== "placeholder_brevo_key";
+    const { apiKey, senderEmail, senderName } = this.getConfig();
+    const isConfigured =
+      Boolean(apiKey) && apiKey !== "placeholder_brevo_key" && apiKey !== "your_brevo_api_key";
 
     if (!isConfigured) {
       console.log(`\n📧 [EMAIL SIMULATION - Brevo API Key not provided]`);
       console.log(`   To: ${toName} <${toEmail}>`);
       console.log(`   Subject: ${subject}`);
-      console.log(`   Sender: ${this.senderName} <${this.senderEmail}>`);
+      console.log(`   Sender: ${senderName} <${senderEmail}>`);
       console.log(`----------------------------------------------------------------`);
       return true;
     }
@@ -41,10 +112,10 @@ export class EmailService {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "api-key": this.apiKey,
+          "api-key": apiKey,
         },
         body: JSON.stringify({
-          sender: { name: this.senderName, email: this.senderEmail },
+          sender: { name: senderName, email: senderEmail },
           to: [{ email: toEmail, name: toName }],
           subject,
           htmlContent,
@@ -248,8 +319,20 @@ export class EmailService {
   static async sendAlumniChangesRequestedEmail(
     toEmail: string,
     toName: string,
-    changesNeeded: string
+    changesNeeded: string,
+    statusLink?: string
   ): Promise<boolean> {
+    const safeName = escapeHtml(toName);
+    const safeChanges = escapeHtml(changesNeeded);
+    const actionButton = statusLink
+      ? `
+        <div style="text-align: center; margin: 24px 0;">
+          <a href="${escapeHtml(statusLink)}" style="background-color: #5D5FEF; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block;">
+            Check Verification Status
+          </a>
+        </div>`
+      : "";
+
     const htmlContent = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; border: 1px solid #E2E8F0; border-radius: 12px; background: #ffffff;">
         <div style="text-align: center; margin-bottom: 24px;">
@@ -257,14 +340,15 @@ export class EmailService {
           <p style="color: #64748B; font-size: 13px; margin-top: 4px;">Alumni Verification Update</p>
         </div>
         
-        <h3 style="color: #1E293B; font-size: 18px;">Action Required: Clarification for your Alumni Account</h3>
-        <p style="color: #475569; font-size: 14px; line-height: 1.6;">Hello ${toName},</p>
+        <h3 style="color: #1E293B; font-size: 18px;">Action Required: Review Requested for your Alumni Account</h3>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">Hello ${safeName},</p>
         <p style="color: #475569; font-size: 14px; line-height: 1.6;">
-          During verification of your alumni registration, the administration requested the following changes or clarification:
+          During verification of your alumni registration, the administration requested the following review or clarification:
         </p>
         <div style="background-color: #F8FAFC; border-left: 4px solid #F59E0B; padding: 12px 16px; margin: 16px 0; border-radius: 4px; font-size: 14px; color: #334155;">
-          ${changesNeeded}
+          ${safeChanges}
         </div>
+        ${actionButton}
         <p style="color: #475569; font-size: 14px; line-height: 1.6;">
           Please reply to this email or contact <a href="mailto:alumni@imcc.mespune.in" style="color: #5D5FEF;">alumni@imcc.mespune.in</a> with your updated details.
         </p>
@@ -279,7 +363,7 @@ export class EmailService {
     return this.sendEmail({
       toEmail,
       toName,
-      subject: "Changes Requested for your IMCC Alumni Account",
+      subject: "Review Requested for your IMCC Alumni Account",
       htmlContent,
     });
   }
@@ -322,6 +406,152 @@ export class EmailService {
       toEmail,
       toName,
       subject: "Update Regarding your IMCC Alumni Registration",
+      htmlContent,
+    });
+  }
+
+  /**
+   * Dispatches a personalized event invitation email to a selected alumnus
+   */
+  static async sendEventInvitationEmail({
+    toEmail,
+    toName,
+    activityTitle,
+    categoryName,
+    cellName,
+    startAt,
+    endAt,
+    venue,
+    meetingLink,
+    expectedRole,
+    responseDeadline,
+    pointsWeight,
+    customMessage,
+    portalLink,
+  }: EventInvitationEmailParams): Promise<boolean> {
+    const safeName = escapeHtml(toName);
+    const safeTitle = escapeHtml(activityTitle);
+    const safeRole = escapeHtml(expectedRole);
+    const safeVenue = escapeHtml(venue);
+    const safeCell = escapeHtml(cellName || "MES IMCC Engagement Cell");
+    const safeCategory = escapeHtml(categoryName || "Campus Event");
+    const safeCustomMessage = customMessage?.trim()
+      ? `<div style="background-color: #F8FAFC; border-left: 4px solid #5D5FEF; padding: 12px 16px; margin: 16px 0; border-radius: 4px; font-size: 14px; color: #334155;">${escapeHtml(customMessage.trim())}</div>`
+      : "";
+    const meetingRow = meetingLink
+      ? `<p style="margin: 6px 0;"><strong>Meeting Link:</strong> <a href="${escapeHtml(meetingLink)}" style="color: #5D5FEF;">${escapeHtml(meetingLink)}</a></p>`
+      : "";
+
+    const htmlContent = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #E2E8F0; border-radius: 12px; background: #ffffff;">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <h2 style="color: #161D2C; margin: 0; font-size: 24px;">MES IMCC AlmaLink</h2>
+          <p style="color: #5D5FEF; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 6px;">${safeCategory} · ${safeCell}</p>
+        </div>
+
+        <h3 style="color: #1E293B; font-size: 18px; margin-bottom: 8px;">You're Invited: ${safeTitle}</h3>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">Hello ${safeName},</p>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">
+          You have been invited to participate as <strong>${safeRole}</strong> (+${pointsWeight} contribution points upon attendance).
+        </p>
+        ${safeCustomMessage}
+
+        <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; margin: 20px 0; font-size: 13px; color: #334155; line-height: 1.5;">
+          <p style="margin: 6px 0;"><strong>Starts:</strong> ${escapeHtml(formatIstDateTime(startAt))}</p>
+          <p style="margin: 6px 0;"><strong>Ends:</strong> ${escapeHtml(formatIstDateTime(endAt))}</p>
+          <p style="margin: 6px 0;"><strong>Venue:</strong> ${safeVenue}</p>
+          ${meetingRow}
+          <p style="margin: 6px 0;"><strong>RSVP By:</strong> ${escapeHtml(formatIstDate(responseDeadline))}</p>
+        </div>
+
+        <div style="text-align: center; margin: 28px 0;">
+          <a href="${escapeHtml(portalLink)}" style="background-color: #5D5FEF; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block;">
+            Respond to Invitation
+          </a>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />
+        <p style="color: #94A3B8; font-size: 11px; text-align: center; margin: 0;">
+          MES Institute of Management & Career Courses, Pune · Since 1983
+        </p>
+      </div>
+    `;
+
+    return this.sendEmail({
+      toEmail,
+      toName,
+      subject: `Invitation: ${activityTitle} — MES IMCC AlmaLink`,
+      htmlContent,
+    });
+  }
+
+  /**
+   * Broadcasts an announcement email to all verified alumni when an event is published
+   */
+  static async sendEventPostedAnnouncementEmail({
+    toEmail,
+    toName,
+    activityTitle,
+    description,
+    categoryName,
+    cellName,
+    startAt,
+    endAt,
+    venue,
+    meetingLink,
+    pointsWeight,
+    portalLink,
+  }: EventAnnouncementEmailParams): Promise<boolean> {
+    const safeName = escapeHtml(toName);
+    const safeTitle = escapeHtml(activityTitle);
+    const safeDescription = escapeHtml(description);
+    const safeVenue = escapeHtml(venue);
+    const safeCell = escapeHtml(cellName || "MES IMCC Engagement Cell");
+    const safeCategory = escapeHtml(categoryName || "Campus Event");
+    const meetingRow = meetingLink
+      ? `<p style="margin: 6px 0;"><strong>Meeting Link:</strong> <a href="${escapeHtml(meetingLink)}" style="color: #5D5FEF;">${escapeHtml(meetingLink)}</a></p>`
+      : "";
+
+    const htmlContent = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #E2E8F0; border-radius: 12px; background: #ffffff;">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <h2 style="color: #161D2C; margin: 0; font-size: 24px;">MES IMCC AlmaLink</h2>
+          <p style="color: #5D5FEF; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 6px;">New Event Posted · ${safeCell}</p>
+        </div>
+
+        <h3 style="color: #1E293B; font-size: 18px; margin-bottom: 8px;">${safeTitle}</h3>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">Hello ${safeName},</p>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">
+          A new <strong>${safeCategory}</strong> activity has been published on IMCC AlmaLink (${pointsWeight} contribution points).
+        </p>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">
+          ${safeDescription}
+        </p>
+
+        <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; margin: 20px 0; font-size: 13px; color: #334155; line-height: 1.5;">
+          <p style="margin: 6px 0;"><strong>Starts:</strong> ${escapeHtml(formatIstDateTime(startAt))}</p>
+          <p style="margin: 6px 0;"><strong>Ends:</strong> ${escapeHtml(formatIstDateTime(endAt))}</p>
+          <p style="margin: 6px 0;"><strong>Venue:</strong> ${safeVenue}</p>
+          ${meetingRow}
+        </div>
+
+        <div style="text-align: center; margin: 28px 0;">
+          <a href="${escapeHtml(portalLink)}" style="background-color: #5D5FEF; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block;">
+            Open Alumni Portal
+          </a>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />
+        <p style="color: #94A3B8; font-size: 11px; text-align: center; margin: 0;">
+          MES Institute of Management & Career Courses, Pune · Since 1983
+        </p>
+      </div>
+    `;
+
+    return this.sendEmail({
+      toEmail,
+      toName,
+      subject: `New IMCC Event Posted: ${activityTitle}`,
       htmlContent,
     });
   }
