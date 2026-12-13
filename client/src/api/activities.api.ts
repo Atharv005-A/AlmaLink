@@ -12,19 +12,6 @@ import { ActivityDTO, ActivityStatus, CreateActivityInput } from "@almalink/shar
 export const ACTIVITIES_QUERY_KEY = "activities";
 export const CATEGORIES_QUERY_KEY = "activity-categories";
 
-export const IMCC_ACTIVITY_CATEGORIES: { categoryId: number; name: string }[] = [
-  { categoryId: 1, name: "Guest Lecture" },
-  { categoryId: 2, name: "Expert Workshop" },
-  { categoryId: 3, name: "Hackathon / Coding Competition" },
-  { categoryId: 4, name: "Mock Interview / Placement Training" },
-  { categoryId: 5, name: "Project Competition" },
-  { categoryId: 6, name: "Panel Discussion / HR Meet" },
-  { categoryId: 7, name: "Alumni Interaction Session" },
-  { categoryId: 8, name: "Research Conference / Seminar" },
-  { categoryId: 9, name: "Cultural / Fest Event" },
-  { categoryId: 10, name: "Sports Event" },
-];
-
 export interface ActivityListFilters {
   cellId?: number;
   status?: "DRAFT" | "PUBLISHED" | "ONGOING" | "COMPLETED";
@@ -34,18 +21,13 @@ export function useActivityCategories() {
   return useQuery({
     queryKey: [CATEGORIES_QUERY_KEY],
     queryFn: async () => {
-      try {
-        const { data } = await apiClient.get("/activities/categories");
-        if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
-          return data.data as { categoryId: number; name: string }[];
-        }
-      } catch {
-        // Fallback to standard IMCC category taxonomy if categories table is unseeded
-      }
-      return IMCC_ACTIVITY_CATEGORIES;
+      const { data } = await apiClient.get("/activities/categories");
+      return (Array.isArray(data?.data) ? data.data : []) as {
+        categoryId: number;
+        name: string;
+      }[];
     },
-    initialData: IMCC_ACTIVITY_CATEGORIES,
-    staleTime: Infinity,
+    staleTime: 1000 * 60 * 10,
   });
 }
 
