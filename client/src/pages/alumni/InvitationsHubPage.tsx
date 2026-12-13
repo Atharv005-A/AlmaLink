@@ -30,9 +30,10 @@ import { useAlumniInvitations, useRsvpInvitation } from "@/api/invitations.api";
 import { useAlumniProfile } from "@/api/alumni.api";
 import { getStoredUser } from "@/lib/auth-storage";
 import { InvitationStatus, InvitationDTO } from "@almalink/shared";
-import { cn } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
 import { AlumniSidebar } from "@/components/layout/AlumniSidebar";
 import { AlumniHeader } from "@/components/layout/AlumniHeader";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function formatDate(isoString: string): string {
   return new Date(isoString).toLocaleDateString("en-IN", {
@@ -79,6 +80,7 @@ export const InvitationsHubPage: React.FC = () => {
     action: InvitationStatus.ACCEPTED | InvitationStatus.DECLINED;
   } | null>(null);
   const [rsvpNote, setRsvpNote] = useState("");
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
 
   // ── Metrics ──
   const pendingCount = invitations.filter((i) => i.status === InvitationStatus.SENT).length;
@@ -104,6 +106,7 @@ export const InvitationsHubPage: React.FC = () => {
 
   const handleConfirmRsvp = () => {
     if (!activeRsvpModal) return;
+    setRsvpError(null);
 
     submitRsvp(
       {
@@ -116,6 +119,9 @@ export const InvitationsHubPage: React.FC = () => {
       {
         onSuccess: () => {
           setActiveRsvpModal(null);
+        },
+        onError: (err) => {
+          setRsvpError(getErrorMessage(err, "Failed to update your RSVP. Please try again."));
         },
       }
     );
@@ -218,11 +224,47 @@ export const InvitationsHubPage: React.FC = () => {
             ))}
           </div>
 
-          {/* Loading */}
+          {/* Loading Skeleton */}
           {isLoading && (
-            <div className="py-20 flex flex-col items-center justify-center text-slate-400">
-              <Loader2 className="h-8 w-8 animate-spin text-brand-iris mb-2" />
-              <span className="text-sm font-medium">Loading your invitations…</span>
+            <div aria-busy="true" aria-label="Loading your invitations" className="space-y-4">
+              {Array.from({ length: 3 }, (_, idx) => (
+                <div
+                  key={idx}
+                  className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4"
+                >
+                  <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="h-5 w-24" />
+                      <Skeleton className="h-4 w-36" />
+                    </div>
+                    <Skeleton rounded="full" className="h-6 w-28" />
+                  </div>
+                  <div className="space-y-2">
+                    <Skeleton className="h-5 w-64 max-w-full" />
+                    <Skeleton className="h-3.5 w-80 max-w-full" />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Skeleton rounded="lg" className="h-8 w-24" />
+                    <Skeleton rounded="lg" className="h-8 w-28" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {rsvpError && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-2"
+            >
+              <span>{rsvpError}</span>
+              <button
+                type="button"
+                onClick={() => setRsvpError(null)}
+                className="font-semibold text-rose-700 hover:underline shrink-0"
+              >
+                Dismiss
+              </button>
             </div>
           )}
 

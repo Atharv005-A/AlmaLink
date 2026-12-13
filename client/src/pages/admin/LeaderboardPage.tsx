@@ -13,6 +13,7 @@ import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { useLeaderboard, useAwardWinner, LeaderboardEntryDTO } from "@/api/awards.api";
 import { useCells } from "@/api/staff-cells.api";
 import { getStoredUser } from "@/lib/auth-storage";
@@ -336,9 +337,12 @@ export const LeaderboardPage: React.FC = () => {
             </div>
 
             {isLoading ? (
-              <div className="p-12 text-center text-slate-500 text-sm">
-                Loading internal leaderboard rankings...
-              </div>
+              <TableSkeleton
+                rows={5}
+                columns={6}
+                showAvatar={false}
+                label="Loading internal leaderboard rankings"
+              />
             ) : filteredList.length === 0 ? (
               <div className="p-12 text-center">
                 <Trophy className="w-12 h-12 text-slate-300 mx-auto mb-3" />
@@ -348,112 +352,193 @@ export const LeaderboardPage: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
-                      <th className="py-3 px-4 w-16 text-center">Rank</th>
-                      <th className="py-3 px-4">Alumnus Information</th>
-                      <th className="py-3 px-4">Program & Batch</th>
-                      <th className="py-3 px-4">Primary Cell Contribution</th>
-                      <th className="py-3 px-4 text-center">Events Attended</th>
-                      <th className="py-3 px-4 text-center">Total Verified Points</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredList.map((entry) => {
-                      const isTop1 = entry.rank === 1;
-                      const isTop2 = entry.rank === 2;
-                      const isTop3 = entry.rank === 3;
-
-                      return (
-                        <tr
-                          key={entry.alumniId}
-                          className="hover:bg-indigo-50/40 transition-colors"
-                        >
-                          {/* Rank Badge */}
-                          <td className="py-3 px-4 text-center">
-                            {isTop1 ? (
-                              <div className="w-7 h-7 mx-auto rounded-full bg-amber-100 text-amber-700 border border-amber-300 flex items-center justify-center font-bold text-xs shadow-sm">
-                                🥇
-                              </div>
-                            ) : isTop2 ? (
-                              <div className="w-7 h-7 mx-auto rounded-full bg-slate-200 text-slate-700 border border-slate-300 flex items-center justify-center font-bold text-xs">
-                                🥈
-                              </div>
-                            ) : isTop3 ? (
-                              <div className="w-7 h-7 mx-auto rounded-full bg-amber-700/10 text-amber-800 border border-amber-700/30 flex items-center justify-center font-bold text-xs">
-                                🥉
-                              </div>
-                            ) : (
-                              <span className="font-semibold text-slate-500 text-xs">
-                                #{entry.rank}
-                              </span>
-                            )}
-                          </td>
-
-                          {/* Alumnus Name & Email */}
-                          <td className="py-3 px-4">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-semibold text-slate-900 text-sm">
+              <>
+                {/* Mobile Cards (< 768px) */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {filteredList.map((entry) => (
+                    <div key={entry.alumniId} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
+                            {entry.rank === 1
+                              ? "🥇"
+                              : entry.rank === 2
+                                ? "🥈"
+                                : entry.rank === 3
+                                  ? "🥉"
+                                  : `#${entry.rank}`}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-semibold text-sm text-slate-900 truncate">
                                 {entry.alumniName}
                               </span>
                               {announcedWinner?.alumniId === entry.alumniId && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                  🏆 Award Winner
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                  🏆 Winner
                                 </span>
                               )}
                             </div>
-                            <div className="text-slate-400 text-xs">{entry.email}</div>
-                          </td>
+                            <p className="text-xs text-slate-400 truncate">{entry.email}</p>
+                          </div>
+                        </div>
 
-                          {/* Program & Batch */}
-                          <td className="py-3 px-4">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium text-xs">
-                              {entry.program} '
-                              {entry.graduationYear ? String(entry.graduationYear).slice(-2) : "24"}
-                            </span>
-                          </td>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                          {entry.totalPoints} pts
+                        </span>
+                      </div>
 
-                          {/* Primary Cell */}
-                          <td className="py-3 px-4">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
-                              <Building2 className="w-3 h-3 text-indigo-500" />
-                              {entry.primaryCellName || "General Engagement"}
-                            </span>
-                          </td>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+                            {entry.program}
+                            {entry.graduationYear
+                              ? ` '${String(entry.graduationYear).slice(-2)}`
+                              : ""}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 font-medium">
+                            {entry.primaryCellName || "General Engagement"}
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => setSelectedAlumnus(entry)}
+                          className="px-3 py-1 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-600 font-medium rounded-lg transition-colors"
+                        >
+                          View Breakdown
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
 
-                          {/* Activities Count */}
-                          <td className="py-3 px-4 text-center">
-                            <span className="font-semibold text-slate-700">
-                              {entry.activitiesCount} sessions
-                            </span>
-                          </td>
+                {/* Desktop Table (>= 768px) */}
+                <div
+                  role="region"
+                  aria-label="Alumni contribution leaderboard"
+                  className="hidden md:block overflow-x-auto"
+                >
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
+                        <th scope="col" className="py-3 px-4 w-16 text-center">
+                          Rank
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          Alumnus Information
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          Program & Batch
+                        </th>
+                        <th scope="col" className="py-3 px-4">
+                          Primary Cell Contribution
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-center">
+                          Events Attended
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-center">
+                          Total Verified Points
+                        </th>
+                        <th scope="col" className="py-3 px-4 text-right">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredList.map((entry) => {
+                        const isTop1 = entry.rank === 1;
+                        const isTop2 = entry.rank === 2;
+                        const isTop3 = entry.rank === 3;
 
-                          {/* Points Badge */}
-                          <td className="py-3 px-4 text-center">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs">
-                              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                              {entry.totalPoints} pts
-                            </span>
-                          </td>
+                        return (
+                          <tr
+                            key={entry.alumniId}
+                            className="hover:bg-indigo-50/40 transition-colors"
+                          >
+                            {/* Rank Badge */}
+                            <td className="py-3 px-4 text-center">
+                              {isTop1 ? (
+                                <div className="w-7 h-7 mx-auto rounded-full bg-amber-100 text-amber-700 border border-amber-300 flex items-center justify-center font-bold text-xs shadow-sm">
+                                  🥇
+                                </div>
+                              ) : isTop2 ? (
+                                <div className="w-7 h-7 mx-auto rounded-full bg-slate-200 text-slate-700 border border-slate-300 flex items-center justify-center font-bold text-xs">
+                                  🥈
+                                </div>
+                              ) : isTop3 ? (
+                                <div className="w-7 h-7 mx-auto rounded-full bg-amber-700/10 text-amber-800 border border-amber-700/30 flex items-center justify-center font-bold text-xs">
+                                  🥉
+                                </div>
+                              ) : (
+                                <span className="font-semibold text-slate-500 text-xs">
+                                  #{entry.rank}
+                                </span>
+                              )}
+                            </td>
 
-                          {/* Actions */}
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              onClick={() => setSelectedAlumnus(entry)}
-                              className="px-3 py-1.5 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-600 font-medium rounded-lg text-xs transition-colors"
-                            >
-                              View Breakdown
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            {/* Alumnus Name & Email */}
+                            <td className="py-3 px-4">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-slate-900 text-sm">
+                                  {entry.alumniName}
+                                </span>
+                                {announcedWinner?.alumniId === entry.alumniId && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                    🏆 Award Winner
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-slate-400 text-xs">{entry.email}</div>
+                            </td>
+
+                            {/* Program & Batch */}
+                            <td className="py-3 px-4">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium text-xs">
+                                {entry.program}
+                                {entry.graduationYear
+                                  ? ` '${String(entry.graduationYear).slice(-2)}`
+                                  : ""}
+                              </span>
+                            </td>
+
+                            {/* Primary Cell */}
+                            <td className="py-3 px-4">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                <Building2 className="w-3 h-3 text-indigo-500" />
+                                {entry.primaryCellName || "General Engagement"}
+                              </span>
+                            </td>
+
+                            {/* Activities Count */}
+                            <td className="py-3 px-4 text-center">
+                              <span className="font-semibold text-slate-700">
+                                {entry.activitiesCount} sessions
+                              </span>
+                            </td>
+
+                            {/* Points Badge */}
+                            <td className="py-3 px-4 text-center">
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs">
+                                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                                {entry.totalPoints} pts
+                              </span>
+                            </td>
+
+                            {/* Actions */}
+                            <td className="py-3 px-4 text-right">
+                              <button
+                                onClick={() => setSelectedAlumnus(entry)}
+                                className="px-3 py-1.5 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-600 font-medium rounded-lg text-xs transition-colors"
+                              >
+                                View Breakdown
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </main>

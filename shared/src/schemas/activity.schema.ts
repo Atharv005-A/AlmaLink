@@ -129,6 +129,15 @@ export const announceAwardResultSchema = z.object({
   message: z.string().max(1000).trim().optional(),
 });
 
+export const updateDualSignOffThresholdSchema = z.object({
+  thresholdPoints: z.number().int().min(1).max(100),
+});
+
+export const reviewParticipationSchema = z.object({
+  decision: z.enum(["APPROVE", "REJECT"]),
+  reason: z.string().max(500).trim().optional(),
+});
+
 export type CreateActivityInput = z.infer<typeof createActivitySchema>;
 export type BulkDispatchInvitationsInput = z.infer<typeof bulkDispatchInvitationsSchema>;
 export type RsvpInvitationInput = z.infer<typeof rsvpInvitationSchema>;
@@ -136,6 +145,8 @@ export type RecordParticipationInput = z.infer<typeof recordParticipationSchema>
 export type CreateAwardNominationInput = z.infer<typeof createAwardNominationSchema>;
 export type CastAwardVoteInput = z.infer<typeof castAwardVoteSchema>;
 export type UpdateScoringPolicyInput = z.infer<typeof updateScoringPolicySchema>;
+export type UpdateDualSignOffThresholdInput = z.infer<typeof updateDualSignOffThresholdSchema>;
+export type ReviewParticipationInput = z.infer<typeof reviewParticipationSchema>;
 export type OpenNominationWindowInput = z.infer<typeof openNominationWindowSchema>;
 export type ExtendNominationWindowInput = z.infer<typeof extendNominationWindowSchema>;
 export type CloseNominationWindowInput = z.infer<typeof closeNominationWindowSchema>;

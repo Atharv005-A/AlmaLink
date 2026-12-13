@@ -12,9 +12,15 @@ export interface ParticipationRecordDTO {
   pointsAwarded: number;
   evidenceUrl?: string | null;
   completionStatus?: string | null;
+  requiresApproval?: boolean;
   verifiedBy?: number | null;
   verifiedByName?: string | null;
   verifiedAt?: string | null;
+}
+
+export interface DualSignOffConfigDTO {
+  thresholdPoints: number;
+  updatedAt?: string;
 }
 
 export interface AttendanceSubmissionPayload {

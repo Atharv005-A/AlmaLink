@@ -28,15 +28,21 @@ import {
   Sparkles,
   Search,
   FileCheck2,
+  AlertCircle,
 } from "lucide-react";
 
 import { useActivity, useActivities } from "@/api/activities.api";
 import { useActivityInvitations } from "@/api/invitations.api";
-import { useActivityParticipations, useRecordAttendance } from "@/api/participations.api";
+import {
+  useActivityParticipations,
+  useDualSignOffThreshold,
+  useRecordAttendance,
+} from "@/api/participations.api";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { InvitationStatus } from "@almalink/shared";
-import { cn } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
 
 function formatDate(isoString: string): string {
   return new Date(isoString).toLocaleDateString("en-IN", {
@@ -62,6 +68,11 @@ export const AttendanceRecordingPage: React.FC = () => {
     useActivityParticipations(activityId);
 
   const { mutate: recordAttendance, isPending: isSubmitting } = useRecordAttendance();
+  const { data: thresholdConfig } = useDualSignOffThreshold();
+  const dualSignOffThreshold = thresholdConfig?.thresholdPoints ?? 25;
+
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
   // ── Local Modal State ──
   const [activeModal, setActiveModal] = useState<{
@@ -139,6 +150,7 @@ export const AttendanceRecordingPage: React.FC = () => {
   );
 
   const handleOpenAttendanceModal = (item: (typeof rosterItems)[0]) => {
+    setSaveError(null);
     setActiveModal({
       alumniId: item.alumniId,
       alumniName: item.alumniName,
@@ -156,6 +168,8 @@ export const AttendanceRecordingPage: React.FC = () => {
 
   const handleSaveAttendance = () => {
     if (!activeModal) return;
+    setSaveError(null);
+    setSaveSuccessMsg(null);
 
     recordAttendance(
       {
@@ -169,8 +183,16 @@ export const AttendanceRecordingPage: React.FC = () => {
         completionStatus: attendedVal ? "COMPLETED" : "ABSENT",
       },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
           setActiveModal(null);
+          setSaveSuccessMsg(
+            saved.requiresApproval
+              ? `${saved.alumniName}'s participation (+${saved.pointsAwarded} pts) exceeds ${dualSignOffThreshold} pts and was queued for College Admin dual sign-off.`
+              : `Attendance recorded for ${saved.alumniName}.`
+          );
+        },
+        onError: (err) => {
+          setSaveError(getErrorMessage(err, "Failed to save participation record."));
         },
       }
     );
@@ -262,6 +284,25 @@ export const AttendanceRecordingPage: React.FC = () => {
 
           {/* ── Main Container ─────────────────────────────────────────────── */}
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            {saveSuccessMsg && (
+              <div
+                role="status"
+                className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>{saveSuccessMsg}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSaveSuccessMsg(null)}
+                  className="font-semibold text-emerald-700 hover:underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
             {/* KPI Metric Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
@@ -319,10 +360,12 @@ export const AttendanceRecordingPage: React.FC = () => {
 
               {/* Roster List */}
               {loadingInvitations || loadingParticipations ? (
-                <div className="py-20 text-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-brand-iris mx-auto mb-2" />
-                  <p className="text-xs text-slate-500">Loading participation records…</p>
-                </div>
+                <TableSkeleton
+                  rows={5}
+                  columns={6}
+                  showAvatar={false}
+                  label="Loading participation records"
+                />
               ) : filteredRoster.length === 0 ? (
                 <div className="py-16 text-center space-y-3">
                   <FileCheck2 className="h-10 w-10 text-slate-300 mx-auto" />
@@ -335,90 +378,197 @@ export const AttendanceRecordingPage: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
-                      <tr>
-                        <th className="px-5 py-3.5">Alumnus</th>
-                        <th className="px-4 py-3.5">Assigned Role</th>
-                        <th className="px-4 py-3.5">Attendance Status</th>
-                        <th className="px-4 py-3.5">Contribution Points</th>
-                        <th className="px-4 py-3.5">Evidence</th>
-                        <th className="px-5 py-3.5 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredRoster.map((item) => (
-                        <tr key={item.alumniId} className="hover:bg-slate-50/60 transition-colors">
-                          <td className="px-5 py-4">
-                            <div className="font-bold text-slate-900">{item.alumniName}</div>
+                <>
+                  {/* Mobile Attendance Cards (< 768px) */}
+                  <div className="md:hidden divide-y divide-slate-100">
+                    {filteredRoster.map((item) => (
+                      <div key={item.alumniId} className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm text-slate-900 truncate">
+                              {item.alumniName}
+                            </p>
                             {item.alumniEmail && (
-                              <div className="text-[11px] text-slate-400">{item.alumniEmail}</div>
+                              <p className="text-[11px] text-slate-400 truncate">
+                                {item.alumniEmail}
+                              </p>
                             )}
-                          </td>
-
-                          <td className="px-4 py-4 font-medium text-slate-700">{item.role}</td>
-
-                          <td className="px-4 py-4">
-                            {item.isRecorded ? (
-                              item.attended ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          </div>
+                          {item.isRecorded ? (
+                            item.attended ? (
+                              !item.verifiedAt ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                                  <Clock className="h-3 w-3" />
+                                  Pending Sign-Off
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                                   <CheckCircle2 className="h-3 w-3" />
                                   Attended
                                 </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                  <XCircle className="h-3 w-3" />
-                                  Absent
-                                </span>
                               )
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                <Clock className="h-3 w-3" />
-                                Awaiting Mark
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                                <XCircle className="h-3 w-3" />
+                                Absent
                               </span>
-                            )}
-                          </td>
+                            )
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                              <Clock className="h-3 w-3" />
+                              Awaiting Mark
+                            </span>
+                          )}
+                        </div>
 
-                          <td className="px-4 py-4">
-                            {item.isRecorded && item.attended ? (
-                              <span className="font-bold text-brand-iris flex items-center gap-1">
-                                <Sparkles className="h-3.5 w-3.5" />+{item.pointsAwarded} pts
-                              </span>
-                            ) : (
-                              <span className="text-slate-400">0 pts</span>
-                            )}
-                          </td>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                          <span className="font-medium text-slate-700">{item.role}</span>
+                          {item.isRecorded && item.attended ? (
+                            <span className="font-bold text-brand-iris">
+                              +{item.pointsAwarded} pts
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">0 pts</span>
+                          )}
+                        </div>
 
-                          <td className="px-4 py-4">
-                            {item.evidenceUrl ? (
-                              <a
-                                href={item.evidenceUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-iris hover:underline"
-                              >
-                                View Evidence
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                            ) : (
-                              <span className="text-slate-300">None attached</span>
-                            )}
-                          </td>
-
-                          <td className="px-5 py-4 text-right">
-                            <button
-                              onClick={() => handleOpenAttendanceModal(item)}
-                              className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-brand-iris hover:text-white hover:border-brand-iris transition-colors"
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          {item.evidenceUrl ? (
+                            <a
+                              href={item.evidenceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-iris hover:underline"
                             >
-                              {item.isRecorded ? "Edit Record" : "Record Attendance"}
-                            </button>
-                          </td>
+                              View Evidence
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">No evidence attached</span>
+                          )}
+                          <button
+                            onClick={() => handleOpenAttendanceModal(item)}
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-brand-iris hover:text-white hover:border-brand-iris transition-colors"
+                          >
+                            {item.isRecorded ? "Edit Record" : "Record Attendance"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Attendance Table (>= 768px) */}
+                  <div
+                    role="region"
+                    aria-label="Post-event attendance roster"
+                    className="hidden md:block overflow-x-auto"
+                  >
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
+                        <tr>
+                          <th scope="col" className="px-5 py-3.5">
+                            Alumnus
+                          </th>
+                          <th scope="col" className="px-4 py-3.5">
+                            Assigned Role
+                          </th>
+                          <th scope="col" className="px-4 py-3.5">
+                            Attendance Status
+                          </th>
+                          <th scope="col" className="px-4 py-3.5">
+                            Contribution Points
+                          </th>
+                          <th scope="col" className="px-4 py-3.5">
+                            Evidence
+                          </th>
+                          <th scope="col" className="px-5 py-3.5 text-right">
+                            Actions
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredRoster.map((item) => (
+                          <tr
+                            key={item.alumniId}
+                            className="hover:bg-slate-50/60 transition-colors"
+                          >
+                            <td className="px-5 py-4">
+                              <div className="font-bold text-slate-900">{item.alumniName}</div>
+                              {item.alumniEmail && (
+                                <div className="text-[11px] text-slate-400">{item.alumniEmail}</div>
+                              )}
+                            </td>
+
+                            <td className="px-4 py-4 font-medium text-slate-700">{item.role}</td>
+
+                            <td className="px-4 py-4">
+                              {item.isRecorded ? (
+                                item.attended ? (
+                                  !item.verifiedAt ? (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                      <Clock className="h-3 w-3" />
+                                      Pending Admin Sign-Off
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      <CheckCircle2 className="h-3 w-3" />
+                                      Attended
+                                    </span>
+                                  )
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                    <XCircle className="h-3 w-3" />
+                                    Absent
+                                  </span>
+                                )
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                  <Clock className="h-3 w-3" />
+                                  Awaiting Mark
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="px-4 py-4">
+                              {item.isRecorded && item.attended ? (
+                                <span className="font-bold text-brand-iris flex items-center gap-1">
+                                  <Sparkles className="h-3.5 w-3.5" />+{item.pointsAwarded} pts
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">0 pts</span>
+                              )}
+                            </td>
+
+                            <td className="px-4 py-4">
+                              {item.evidenceUrl ? (
+                                <a
+                                  href={item.evidenceUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-iris hover:underline"
+                                >
+                                  View Evidence
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              ) : (
+                                <span className="text-slate-300">None attached</span>
+                              )}
+                            </td>
+
+                            <td className="px-5 py-4 text-right">
+                              <button
+                                onClick={() => handleOpenAttendanceModal(item)}
+                                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-brand-iris hover:text-white hover:border-brand-iris transition-colors"
+                              >
+                                {item.isRecorded ? "Edit Record" : "Record Attendance"}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -519,6 +669,12 @@ export const AttendanceRecordingPage: React.FC = () => {
                       />
                       <span className="text-xs font-semibold text-slate-500">Points</span>
                     </div>
+                    {pointsVal > dualSignOffThreshold && (
+                      <p className="mt-1.5 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        Exceeds {dualSignOffThreshold} pt dual sign-off threshold — College Admin
+                        approval will be required before points credit.
+                      </p>
+                    )}
                   </div>
 
                   {/* Supporting Evidence URL */}
@@ -538,6 +694,16 @@ export const AttendanceRecordingPage: React.FC = () => {
                     </div>
                   </div>
                 </>
+              )}
+
+              {saveError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 flex items-center gap-2"
+                >
+                  <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                  <span>{saveError}</span>
+                </div>
               )}
             </div>
 

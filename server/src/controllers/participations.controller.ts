@@ -23,7 +23,9 @@ export async function recordAttendance(req: Request, res: Response): Promise<voi
 
     res.status(201).json({
       status: "success",
-      message: "Attendance and contribution points successfully recorded.",
+      message: record.requiresApproval
+        ? "Attendance saved and queued for College Admin dual sign-off."
+        : "Attendance and contribution points successfully recorded.",
       data: record,
     });
   } catch (error: any) {
@@ -118,6 +120,114 @@ export async function updateScoringPolicy(req: Request, res: Response): Promise<
     res.status(500).json({
       status: "error",
       message: error.message || "Failed to update scoring policy",
+    });
+  }
+}
+
+// GET /api/scoring-rubric/rubric/threshold
+export async function getDualSignOffThreshold(req: Request, res: Response): Promise<void> {
+  try {
+    const config = await ParticipationService.getDualSignOffThreshold();
+    res.status(200).json({ status: "success", data: config });
+  } catch (error: any) {
+    res.status(500).json({
+      status: "error",
+      message: error.message || "Failed to load dual sign-off threshold",
+    });
+  }
+}
+
+// PUT /api/scoring-rubric/rubric/threshold
+export async function updateDualSignOffThreshold(req: Request, res: Response): Promise<void> {
+  try {
+    const updatedById = req.user?.userId ?? 1;
+    const clientIp =
+      (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || "127.0.0.1";
+    const config = await ParticipationService.updateDualSignOffThreshold(
+      req.body.thresholdPoints,
+      updatedById,
+      clientIp
+    );
+    res.status(200).json({
+      status: "success",
+      message: `Dual sign-off threshold set to ${config.thresholdPoints} pts.`,
+      data: config,
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      status: "error",
+      message: error.message || "Failed to update dual sign-off threshold",
+    });
+  }
+}
+
+// POST /api/scoring-rubric/rubric/reset
+export async function resetScoringRubric(req: Request, res: Response): Promise<void> {
+  try {
+    const adminUserId = req.user?.userId ?? 1;
+    const policies = await ParticipationService.resetScoringPolicies(adminUserId);
+    res.status(200).json({
+      status: "success",
+      message: "Scoring rubric reset to institutional defaults.",
+      data: policies,
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      status: "error",
+      message: error.message || "Failed to reset scoring rubric",
+    });
+  }
+}
+
+// GET /api/participations/pending
+export async function getPendingApprovals(_req: Request, res: Response): Promise<void> {
+  try {
+    const pending = await ParticipationService.getPendingApprovals();
+    res.status(200).json({
+      status: "success",
+      count: pending.length,
+      data: pending,
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      status: "error",
+      message: error.message || "Failed to load pending participation approvals",
+    });
+  }
+}
+
+// PATCH /api/participations/:id/review
+export async function reviewPendingParticipation(req: Request, res: Response): Promise<void> {
+  try {
+    const participationId = parseInt(req.params.id, 10);
+    if (isNaN(participationId)) {
+      res.status(400).json({ status: "fail", message: "Invalid participation ID" });
+      return;
+    }
+
+    const adminUserId = req.user?.userId ?? 1;
+    const clientIp =
+      (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || "127.0.0.1";
+    const updated = await ParticipationService.reviewPendingParticipation(
+      participationId,
+      adminUserId,
+      req.body.decision,
+      req.body.reason,
+      clientIp
+    );
+
+    res.status(200).json({
+      status: "success",
+      message:
+        req.body.decision === "APPROVE"
+          ? "High-point participation approved and points credited."
+          : "Participation points submission rejected.",
+      data: updated,
+    });
+  } catch (error: any) {
+    res.status(400).json({
+      status: "fail",
+      message: error.message || "Failed to review pending participation",
     });
   }
 }

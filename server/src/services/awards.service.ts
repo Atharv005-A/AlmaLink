@@ -41,10 +41,11 @@ export class AwardsService {
     cellId?: number;
     batch?: number;
   }): Promise<LeaderboardEntryDTO[]> {
-    // Fetch all attended participations with related activity, cell, and alumni details
+    // Fetch all verified attended participations with related activity, cell, and alumni details
     const participations = await prisma.participation.findMany({
       where: {
         attended: true,
+        verifiedAt: { not: null },
         ...(filters.cellId
           ? {
               activity: {

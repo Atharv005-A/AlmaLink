@@ -28,20 +28,22 @@ import {
   Trash2,
   ChevronRight,
   BookOpen,
-  Loader2,
   X,
   ExternalLink,
   Award,
   Sparkles,
   Mail,
   CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 
 import { useActivities, useUpdateActivityStatus, useDeleteActivity } from "@/api/activities.api";
 import { getStoredUser } from "@/lib/auth-storage";
 import { ActivityStatusBadge } from "@/components/modules/activities/ActivityStatusBadge";
 import { ActivityCard } from "@/components/modules/activities/ActivityCard";
-import { cn } from "@/lib/utils";
+import { ConfirmActionModal } from "@/components/common/ConfirmActionModal";
+import { TableSkeleton } from "@/components/ui/skeleton";
+import { cn, getErrorMessage } from "@/lib/utils";
 import { ActivityStatus, ActivityDTO } from "@almalink/shared";
 
 // ─── Status Filter Tab Configuration ─────────────────────────────────────────
@@ -86,8 +88,10 @@ export const ActivitiesListPage: React.FC = () => {
   // Track which status tab is active (undefined = "All")
   const [activeStatus, setActiveStatus] = useState<ActivityStatus | undefined>(undefined);
 
-  // Track selected activity for details modal
+  // Track selected activity for details modal & confirmation/error feedback
   const [selectedActivity, setSelectedActivity] = useState<ActivityDTO | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // ── Fetch all activities (to compute tab badge counts) ──
   const { data: allActivities = [] } = useActivities(activeCellId ? { cellId: activeCellId } : {});
@@ -105,20 +109,43 @@ export const ActivitiesListPage: React.FC = () => {
 
   // Handle status transition button clicks (Publish, Mark Ongoing, etc.)
   const handleStatusChange = (activityId: number, newStatus: ActivityStatus) => {
-    updateStatus({ activityId, status: newStatus });
-    if (selectedActivity?.activityId === activityId) {
-      setSelectedActivity((prev) => (prev ? { ...prev, status: newStatus } : null));
-    }
+    setActionError(null);
+    updateStatus(
+      { activityId, status: newStatus },
+      {
+        onSuccess: () => {
+          if (selectedActivity?.activityId === activityId) {
+            setSelectedActivity((prev) => (prev ? { ...prev, status: newStatus } : null));
+          }
+        },
+        onError: (err) => {
+          setActionError(getErrorMessage(err, "Failed to update event status."));
+        },
+      }
+    );
   };
 
-  // Handle delete with a confirmation dialog
+  // Handle delete with an accessible confirmation modal
   const handleDelete = (activityId: number) => {
-    if (window.confirm("Delete this draft activity? This cannot be undone.")) {
-      deleteActivity(activityId);
-      if (selectedActivity?.activityId === activityId) {
-        setSelectedActivity(null);
-      }
-    }
+    setActionError(null);
+    setPendingDeleteId(activityId);
+  };
+
+  const confirmDeleteActivity = () => {
+    if (pendingDeleteId === null) return;
+    const targetId = pendingDeleteId;
+    deleteActivity(targetId, {
+      onSuccess: () => {
+        setPendingDeleteId(null);
+        if (selectedActivity?.activityId === targetId) {
+          setSelectedActivity(null);
+        }
+      },
+      onError: (err) => {
+        setPendingDeleteId(null);
+        setActionError(getErrorMessage(err, "Failed to delete draft activity."));
+      },
+    });
   };
 
   // ── Determine next lifecycle action for each row ──
@@ -221,12 +248,31 @@ export const ActivitiesListPage: React.FC = () => {
           </div>
 
           {/* ── Main Content ─────────────────────────────────────────────────── */}
-          <div className="px-4 sm:px-6 lg:px-8 py-6">
+          <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-4">
+            {/* Inline Mutation Error Banner */}
+            {actionError && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                  <span>{actionError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActionError(null)}
+                  className="font-semibold text-rose-700 hover:underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
             {/* Loading State */}
             {isLoading && (
-              <div className="flex items-center justify-center py-20 text-slate-400">
-                <Loader2 className="h-6 w-6 animate-spin mr-2 text-brand-iris" />
-                <span className="text-sm font-medium">Loading events…</span>
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <TableSkeleton rows={5} columns={6} showAvatar={false} label="Loading events" />
               </div>
             )}
 
@@ -281,26 +327,48 @@ export const ActivitiesListPage: React.FC = () => {
 
             {/* ── DESKTOP: Data Table (shown on md and above) ─────────────────── */}
             {!isLoading && activities.length > 0 && (
-              <div className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+              <div
+                role="region"
+                aria-label="Activities and Events"
+                className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-x-auto shadow-sm"
+              >
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/80">
-                      <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th
+                        scope="col"
+                        className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider"
+                      >
                         Event
                       </th>
-                      <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th
+                        scope="col"
+                        className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider"
+                      >
                         Category
                       </th>
-                      <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th
+                        scope="col"
+                        className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider"
+                      >
                         Date & Venue
                       </th>
-                      <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th
+                        scope="col"
+                        className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider"
+                      >
                         Engagement
                       </th>
-                      <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th
+                        scope="col"
+                        className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider"
+                      >
                         Status
                       </th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th
+                        scope="col"
+                        className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider"
+                      >
                         Actions
                       </th>
                     </tr>
@@ -665,6 +733,16 @@ export const ActivitiesListPage: React.FC = () => {
           )}
         </main>
       </div>
+      <ConfirmActionModal
+        open={pendingDeleteId !== null}
+        title="Delete draft event?"
+        description="Are you sure you want to permanently delete this draft activity? This action cannot be undone."
+        confirmLabel={isDeleting ? "Deleting..." : "Delete Draft"}
+        variant="danger"
+        isPending={isDeleting}
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={confirmDeleteActivity}
+      />
     </div>
   );
 };

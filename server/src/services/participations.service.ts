@@ -14,10 +14,18 @@
 
 import { prisma } from "../config/prisma.js";
 import {
-  RecordParticipationInput,
+  AuditAction,
+  DualSignOffConfigDTO,
   ParticipationRecordDTO,
+  RecordParticipationInput,
   ScoringPolicyDTO,
 } from "@almalink/shared";
+import { NotificationService } from "./notification.service.js";
+import {
+  DEFAULT_DUAL_SIGN_OFF_THRESHOLD,
+  DUAL_SIGN_OFF_THRESHOLD_POLICY_KEY,
+  evaluateParticipationVerification,
+} from "../utils/participation-verification.js";
 
 // ─── Default IMCC Pune Scoring Rubric Policies ─────────────────────────────────
 export const DEFAULT_SCORING_POLICIES = [
@@ -57,11 +65,19 @@ export const DEFAULT_SCORING_POLICIES = [
  * Ensures initial IMCC scoring policies exist in the database.
  */
 export async function seedScoringPoliciesIfEmpty(adminUserId = 1): Promise<void> {
-  const count = await prisma.scoringPolicy.count();
+  const count = await prisma.scoringPolicy.count({
+    where: { activityType: { not: DUAL_SIGN_OFF_THRESHOLD_POLICY_KEY } },
+  });
   if (count === 0) {
     for (const policy of DEFAULT_SCORING_POLICIES) {
-      await prisma.scoringPolicy.create({
-        data: {
+      await prisma.scoringPolicy.upsert({
+        where: { activityType: policy.activityType },
+        update: {
+          defaultPoints: policy.defaultPoints,
+          description: policy.description,
+          updatedById: adminUserId,
+        },
+        create: {
           activityType: policy.activityType,
           defaultPoints: policy.defaultPoints,
           description: policy.description,
@@ -72,13 +88,72 @@ export async function seedScoringPoliciesIfEmpty(adminUserId = 1): Promise<void>
   }
 }
 
+export async function getDualSignOffThreshold(): Promise<DualSignOffConfigDTO> {
+  const config = await prisma.scoringPolicy.findUnique({
+    where: { activityType: DUAL_SIGN_OFF_THRESHOLD_POLICY_KEY },
+  });
+  return {
+    thresholdPoints: config?.defaultPoints ?? DEFAULT_DUAL_SIGN_OFF_THRESHOLD,
+    updatedAt: config?.updatedAt.toISOString(),
+  };
+}
+
+export async function updateDualSignOffThreshold(
+  thresholdPoints: number,
+  updatedById: number,
+  ipAddress = "127.0.0.1"
+): Promise<DualSignOffConfigDTO> {
+  const saved = await prisma.scoringPolicy.upsert({
+    where: { activityType: DUAL_SIGN_OFF_THRESHOLD_POLICY_KEY },
+    update: {
+      defaultPoints: thresholdPoints,
+      description: "Points threshold above which College Admin dual sign-off is required.",
+      updatedById,
+    },
+    create: {
+      activityType: DUAL_SIGN_OFF_THRESHOLD_POLICY_KEY,
+      defaultPoints: thresholdPoints,
+      description: "Points threshold above which College Admin dual sign-off is required.",
+      updatedById,
+    },
+  });
+
+  await prisma.auditLog.create({
+    data: {
+      userId: updatedById,
+      action: AuditAction.POINTS_ADJUSTED,
+      entityType: "ScoringPolicy",
+      entityId: saved.policyId,
+      details: JSON.stringify({
+        type: "DUAL_SIGN_OFF_THRESHOLD_UPDATED",
+        thresholdPoints,
+      }),
+      ipAddress: ipAddress.slice(0, 45),
+    },
+  });
+
+  return {
+    thresholdPoints: saved.defaultPoints,
+    updatedAt: saved.updatedAt.toISOString(),
+  };
+}
+
 /**
- * Record attendance, assign verified contribution points, and store evidence.
+ * Record attendance, assign contribution points, and queue Admin dual sign-off when exceeding threshold.
  */
 export async function recordAttendance(
   data: RecordParticipationInput,
   verifiedById: number
 ): Promise<ParticipationRecordDTO> {
+  const { thresholdPoints } = await getDualSignOffThreshold();
+  const evaluation = evaluateParticipationVerification({
+    attended: data.attended,
+    pointsAwarded: data.pointsAwarded,
+    dualSignOffThreshold: thresholdPoints,
+    verifierId: verifiedById,
+    requestedCompletionStatus: data.completionStatus,
+  });
+
   const participation = await prisma.participation.upsert({
     where: {
       invitationId: data.invitationId ?? -1,
@@ -87,11 +162,11 @@ export async function recordAttendance(
       role: data.role,
       contributionType: data.contributionType ?? null,
       attended: data.attended,
-      pointsAwarded: data.attended ? data.pointsAwarded : 0,
+      pointsAwarded: evaluation.pointsAwarded,
       evidenceUrl: data.evidenceUrl || null,
-      completionStatus: data.completionStatus ?? (data.attended ? "COMPLETED" : "ABSENT"),
-      verifiedById,
-      verifiedAt: new Date(),
+      completionStatus: evaluation.completionStatus,
+      verifiedById: evaluation.verifiedById,
+      verifiedAt: evaluation.verifiedAt,
     },
     create: {
       activityId: data.activityId,
@@ -100,11 +175,11 @@ export async function recordAttendance(
       role: data.role,
       contributionType: data.contributionType ?? null,
       attended: data.attended,
-      pointsAwarded: data.attended ? data.pointsAwarded : 0,
+      pointsAwarded: evaluation.pointsAwarded,
       evidenceUrl: data.evidenceUrl || null,
-      completionStatus: data.completionStatus ?? (data.attended ? "COMPLETED" : "ABSENT"),
-      verifiedById,
-      verifiedAt: new Date(),
+      completionStatus: evaluation.completionStatus,
+      verifiedById: evaluation.verifiedById,
+      verifiedAt: evaluation.verifiedAt,
     },
     include: {
       activity: { select: { title: true, cell: { select: { name: true } } } },
@@ -112,6 +187,17 @@ export async function recordAttendance(
       verifiedBy: { select: { fullName: true } },
     },
   });
+
+  if (evaluation.requiresApproval) {
+    NotificationService.notifyAdmins({
+      title: "High-Points Participation Pending Approval",
+      message: `${participation.alumni.user.fullName} was submitted for +${evaluation.pointsAwarded} pts in "${participation.activity.title}" (exceeds ${thresholdPoints} pt threshold).`,
+      type: "WARNING",
+      link: "/admin/rubric",
+    }).catch((err) => {
+      console.error("[NOTIFICATION ERROR] Failed to notify admins for dual sign-off:", err);
+    });
+  }
 
   return {
     participationId: participation.participationId,
@@ -127,6 +213,7 @@ export async function recordAttendance(
     pointsAwarded: participation.pointsAwarded,
     evidenceUrl: participation.evidenceUrl,
     completionStatus: participation.completionStatus,
+    requiresApproval: participation.verifiedAt === null && participation.attended,
     verifiedBy: participation.verifiedById,
     verifiedByName: participation.verifiedBy?.fullName ?? null,
     verifiedAt: participation.verifiedAt?.toISOString() ?? null,
@@ -163,10 +250,148 @@ export async function getActivityParticipations(
     pointsAwarded: p.pointsAwarded,
     evidenceUrl: p.evidenceUrl,
     completionStatus: p.completionStatus,
+    requiresApproval: p.verifiedAt === null && p.attended,
     verifiedBy: p.verifiedById,
     verifiedByName: p.verifiedBy?.fullName ?? null,
     verifiedAt: p.verifiedAt?.toISOString() ?? null,
   }));
+}
+
+/**
+ * Retrieve high-point participations awaiting College Admin dual sign-off.
+ */
+export async function getPendingApprovals(): Promise<ParticipationRecordDTO[]> {
+  const records = await prisma.participation.findMany({
+    where: {
+      attended: true,
+      verifiedAt: null,
+    },
+    include: {
+      activity: { select: { title: true, cell: { select: { name: true } } } },
+      alumni: { select: { user: { select: { fullName: true } } } },
+      verifiedBy: { select: { fullName: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return records.map((p) => ({
+    participationId: p.participationId,
+    activityId: p.activityId,
+    activityTitle: p.activity.title,
+    cellName: p.activity.cell.name,
+    alumniId: p.alumniId,
+    alumniName: p.alumni.user.fullName,
+    invitationId: p.invitationId,
+    role: p.role,
+    contributionType: p.contributionType,
+    attended: p.attended,
+    pointsAwarded: p.pointsAwarded,
+    evidenceUrl: p.evidenceUrl,
+    completionStatus: p.completionStatus,
+    requiresApproval: true,
+    verifiedBy: p.verifiedById,
+    verifiedByName: p.verifiedBy?.fullName ?? null,
+    verifiedAt: null,
+  }));
+}
+
+/**
+ * Approve or reject a high-point participation pending Admin dual sign-off.
+ */
+export async function reviewPendingParticipation(
+  participationId: number,
+  adminUserId: number,
+  decision: "APPROVE" | "REJECT",
+  reason?: string,
+  ipAddress = "127.0.0.1"
+): Promise<ParticipationRecordDTO> {
+  const existing = await prisma.participation.findUnique({
+    where: { participationId },
+    include: {
+      activity: { select: { title: true, cell: { select: { name: true } } } },
+      alumni: { select: { userId: true, user: { select: { fullName: true } } } },
+    },
+  });
+
+  if (!existing) {
+    throw new Error("Participation record not found.");
+  }
+
+  if (existing.verifiedAt !== null) {
+    throw new Error("This participation record has already been verified.");
+  }
+
+  const now = new Date();
+  const isApproved = decision === "APPROVE";
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const record = await tx.participation.update({
+      where: { participationId },
+      data: {
+        verifiedById: adminUserId,
+        verifiedAt: now,
+        completionStatus: isApproved ? "COMPLETED" : "REJECTED",
+        pointsAwarded: isApproved ? existing.pointsAwarded : 0,
+      },
+      include: {
+        activity: { select: { title: true, cell: { select: { name: true } } } },
+        alumni: { select: { user: { select: { fullName: true } } } },
+        verifiedBy: { select: { fullName: true } },
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        userId: adminUserId,
+        action: AuditAction.POINTS_ADJUSTED,
+        entityType: "Participation",
+        entityId: participationId,
+        details: JSON.stringify({
+          type: isApproved ? "DUAL_SIGN_OFF_APPROVED" : "DUAL_SIGN_OFF_REJECTED",
+          pointsAwarded: record.pointsAwarded,
+          reason: reason || null,
+        }),
+        ipAddress: ipAddress.slice(0, 45),
+      },
+    });
+
+    await NotificationService.createNotification(
+      {
+        userId: existing.alumni.userId,
+        title: isApproved
+          ? "Contribution Points Approved"
+          : "Contribution Points Submission Rejected",
+        message: isApproved
+          ? `College administration approved +${record.pointsAwarded} pts for "${existing.activity.title}".`
+          : `Submission for "${existing.activity.title}" was not approved${reason ? `: ${reason}` : "."}`,
+        type: isApproved ? "SUCCESS" : "WARNING",
+        link: "/alumni/home",
+      },
+      tx
+    );
+
+    return record;
+  });
+
+  return {
+    participationId: updated.participationId,
+    activityId: updated.activityId,
+    activityTitle: updated.activity.title,
+    cellName: updated.activity.cell.name,
+    alumniId: updated.alumniId,
+    alumniName: updated.alumni.user.fullName,
+    invitationId: updated.invitationId,
+    role: updated.role,
+    contributionType: updated.contributionType,
+    attended: updated.attended,
+    pointsAwarded: updated.pointsAwarded,
+    evidenceUrl: updated.evidenceUrl,
+    completionStatus: updated.completionStatus,
+    requiresApproval: false,
+    verifiedBy: updated.verifiedById,
+    verifiedByName: updated.verifiedBy?.fullName ?? null,
+    verifiedAt: updated.verifiedAt?.toISOString() ?? null,
+  };
 }
 
 /**
@@ -178,7 +403,11 @@ export async function getAlumniPointsHistory(alumniId: number): Promise<{
   participations: ParticipationRecordDTO[];
 }> {
   const records = await prisma.participation.findMany({
-    where: { alumniId, attended: true },
+    where: {
+      alumniId,
+      attended: true,
+      verifiedAt: { not: null },
+    },
     include: {
       activity: { select: { title: true, cell: { select: { name: true } } } },
       alumni: { select: { user: { select: { fullName: true } } } },
@@ -219,6 +448,7 @@ export async function getAlumniPointsHistory(alumniId: number): Promise<{
 export async function getScoringPolicies(): Promise<ScoringPolicyDTO[]> {
   await seedScoringPoliciesIfEmpty();
   const policies = await prisma.scoringPolicy.findMany({
+    where: { activityType: { not: DUAL_SIGN_OFF_THRESHOLD_POLICY_KEY } },
     orderBy: { policyId: "asc" },
   });
 
@@ -230,6 +460,31 @@ export async function getScoringPolicies(): Promise<ScoringPolicyDTO[]> {
     updatedById: p.updatedById,
     updatedAt: p.updatedAt.toISOString(),
   }));
+}
+
+/**
+ * Reset scoring policies and dual sign-off threshold back to institutional defaults.
+ */
+export async function resetScoringPolicies(adminUserId: number): Promise<ScoringPolicyDTO[]> {
+  for (const policy of DEFAULT_SCORING_POLICIES) {
+    await prisma.scoringPolicy.upsert({
+      where: { activityType: policy.activityType },
+      update: {
+        defaultPoints: policy.defaultPoints,
+        description: policy.description,
+        updatedById: adminUserId,
+      },
+      create: {
+        activityType: policy.activityType,
+        defaultPoints: policy.defaultPoints,
+        description: policy.description,
+        updatedById: adminUserId,
+      },
+    });
+  }
+
+  await updateDualSignOffThreshold(DEFAULT_DUAL_SIGN_OFF_THRESHOLD, adminUserId);
+  return getScoringPolicies();
 }
 
 /**
