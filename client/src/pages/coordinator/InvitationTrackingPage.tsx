@@ -23,15 +23,15 @@ import {
   Clock,
   XCircle,
   BellRing,
-  UserPlus,
-  Loader2,
   Calendar,
   MapPin,
+  UserPlus,
   ExternalLink,
 } from "lucide-react";
 
 import { useActivity, useActivities } from "@/api/activities.api";
 import { useActivityInvitations } from "@/api/invitations.api";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { InvitationStatus, InvitationDTO } from "@almalink/shared";
 import { cn } from "@/lib/utils";
 
@@ -281,27 +281,132 @@ export const InvitationTrackingPage: React.FC = () => {
               ))}
             </div>
 
-            {/* Loading */}
+            {/* Loading Skeleton */}
             {isLoading && (
-              <div className="py-20 flex flex-col items-center justify-center text-slate-400">
-                <Loader2 className="h-8 w-8 animate-spin text-brand-iris mb-2" />
-                <span className="text-sm font-medium">Loading invitation roster…</span>
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                <TableSkeleton
+                  rows={5}
+                  columns={6}
+                  showAvatar={false}
+                  label="Loading invitation roster"
+                />
+              </div>
+            )}
+
+            {/* ── MOBILE: Invitation Card List (< 768px) ───────────────────────── */}
+            {!isLoading && filteredList.length > 0 && (
+              <div className="md:hidden space-y-3">
+                {filteredList.map((invitation: InvitationDTO) => {
+                  const reminderSent = reminderSentMap[invitation.invitationId];
+
+                  return (
+                    <div
+                      key={invitation.invitationId}
+                      className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-sm text-slate-900 truncate">
+                            {invitation.alumniName}
+                          </p>
+                          <p className="text-xs text-slate-500 truncate">
+                            {invitation.alumniEmail}
+                          </p>
+                        </div>
+                        {getStatusBadge(invitation.status)}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-1 border-t border-slate-100">
+                        <span className="font-semibold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg">
+                          {invitation.expectedRole}
+                        </span>
+                        <span className="text-slate-500">Sent {formatDate(invitation.sentAt)}</span>
+                      </div>
+
+                      {invitation.responseNote && (
+                        <p className="text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-lg p-2 italic">
+                          "{invitation.responseNote}"
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-between pt-1">
+                        <div className="flex items-center gap-1.5">
+                          {invitation.sentViaEmail && (
+                            <span
+                              title="Sent via Email (Brevo)"
+                              className="p-1 rounded bg-brand-iris/10 text-brand-iris"
+                            >
+                              <Mail className="h-3.5 w-3.5" />
+                            </span>
+                          )}
+                          {invitation.sentViaWhatsapp && (
+                            <span
+                              title="Sent via WhatsApp"
+                              className="p-1 rounded bg-emerald-50 text-emerald-600"
+                            >
+                              <MessageSquare className="h-3.5 w-3.5" />
+                            </span>
+                          )}
+                        </div>
+
+                        {invitation.status === InvitationStatus.SENT && (
+                          <button
+                            onClick={() => handleSendReminder(invitation.invitationId)}
+                            disabled={reminderSent}
+                            className={cn(
+                              "inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all",
+                              reminderSent
+                                ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                                : "bg-brand-iris/10 text-brand-iris hover:bg-brand-iris hover:text-white"
+                            )}
+                          >
+                            <BellRing className="h-3 w-3" />
+                            {reminderSent ? "Reminder Sent" : "Send Reminder"}
+                          </button>
+                        )}
+                        {invitation.status === InvitationStatus.ACCEPTED && (
+                          <span className="text-xs font-semibold text-emerald-600">
+                            Ready for Event
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
             {/* ── Roster Table (Desktop) ───────────────────────────────────────── */}
             {!isLoading && filteredList.length > 0 && (
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+              <div
+                role="region"
+                aria-label="Invitation tracking roster"
+                className="hidden md:block bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm"
+              >
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
                     <tr>
-                      <th className="px-5 py-3.5">Alumnus</th>
-                      <th className="px-5 py-3.5">Expected Role</th>
-                      <th className="px-5 py-3.5">Channels</th>
-                      <th className="px-5 py-3.5">Sent Date</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="px-5 py-3.5">Response Note</th>
-                      <th className="px-5 py-3.5 text-right">Actions</th>
+                      <th scope="col" className="px-5 py-3.5">
+                        Alumnus
+                      </th>
+                      <th scope="col" className="px-5 py-3.5">
+                        Expected Role
+                      </th>
+                      <th scope="col" className="px-5 py-3.5">
+                        Channels
+                      </th>
+                      <th scope="col" className="px-5 py-3.5">
+                        Sent Date
+                      </th>
+                      <th scope="col" className="px-5 py-3.5">
+                        Status
+                      </th>
+                      <th scope="col" className="px-5 py-3.5">
+                        Response Note
+                      </th>
+                      <th scope="col" className="px-5 py-3.5 text-right">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
