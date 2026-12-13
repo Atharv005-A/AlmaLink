@@ -16,11 +16,20 @@
 
 import { prisma } from "../config/prisma.js";
 import {
-  CreateAwardNominationInput,
-  CastAwardVoteInput,
+  AwardCycleService,
+  mapAwardNominationDTO,
+  NOMINATION_INCLUDE,
+} from "./award-cycle.service.js";
+import {
+  NominationActorContext,
+  validateCoordinatorNominationContext,
+} from "../utils/award-cycle.js";
+import {
   AwardNominationDTO,
-  LeaderboardEntryDTO,
   AwardNominationStatus,
+  CastAwardVoteInput,
+  CreateAwardNominationInput,
+  LeaderboardEntryDTO,
 } from "@almalink/shared";
 
 export class AwardsService {
@@ -174,7 +183,7 @@ export class AwardsService {
   }
 
   /**
-   * Retrieves nominations for an academic year and optional cell filter.
+   * Retrieves nominations for an academic year and optional cell filter (hides vote counts until result announcement).
    */
   static async getNominations(filters: {
     academicYear?: string;
@@ -185,52 +194,36 @@ export class AwardsService {
         ...(filters.academicYear ? { academicYear: filters.academicYear } : {}),
         ...(filters.cellId ? { cellId: filters.cellId } : {}),
       },
-      include: {
-        cell: { select: { name: true } },
-        alumni: {
-          select: {
-            enrollmentNo: true,
-            program: true,
-            graduationYear: true,
-            user: { select: { fullName: true } },
-          },
-        },
-        nominatedBy: { select: { fullName: true } },
-        votes: { select: { voteId: true } },
-      },
+      include: NOMINATION_INCLUDE,
       orderBy: {
         createdAt: "desc",
       },
     });
 
-    return nominations.map((n) => ({
-      nominationId: n.nominationId,
-      academicYear: n.academicYear,
-      cellId: n.cellId,
-      cellName: n.cell.name,
-      alumniId: n.alumniId,
-      alumniName: n.alumni.user.fullName,
-      enrollmentNo: n.alumni.enrollmentNo,
-      program: n.alumni.program,
-      graduationYear: n.alumni.graduationYear,
-      nominatedBy: n.nominatedById,
-      nominatorName: n.nominatedBy.fullName,
-      justification: n.justification,
-      status: n.status as AwardNominationStatus,
-      certificateUrl: n.certificateUrl,
-      voteCount: n.votes.length,
-      createdAt: n.createdAt.toISOString(),
-    }));
+    const uniqueYears = Array.from(new Set(nominations.map((n) => n.academicYear)));
+    const visibilityByYear = new Map<string, boolean>();
+    await Promise.all(
+      uniqueYears.map(async (year) => {
+        const state = await AwardCycleService.getCycle(year);
+        visibilityByYear.set(year, state.votesVisible);
+      })
+    );
+
+    return nominations.map((n) =>
+      mapAwardNominationDTO(n, visibilityByYear.get(n.academicYear) ?? false)
+    );
   }
 
   /**
-   * Creates a new award nomination.
-   * Enforces max 3 nominations per cell per academic year.
+   * Submits an award nomination by a Cell Coordinator during an open nomination window (max 3 per cell per year).
    */
   static async createNomination(
     input: CreateAwardNominationInput,
-    nominatedById: number
+    actor: NominationActorContext
   ): Promise<AwardNominationDTO> {
+    const cycleState = await AwardCycleService.getCycle(input.academicYear);
+    validateCoordinatorNominationContext(actor, input.cellId, cycleState);
+
     // 1. Verify coordinator cell nomination quota (maximum 3 per academic year)
     const existingCount = await prisma.awardNomination.count({
       where: {
@@ -268,180 +261,82 @@ export class AwardsService {
         academicYear: input.academicYear,
         cellId: input.cellId,
         alumniId: input.alumniId,
-        nominatedById,
+        nominatedById: actor.userId,
         justification: input.justification,
         status: AwardNominationStatus.SUBMITTED,
       },
-      include: {
-        cell: { select: { name: true } },
-        alumni: {
-          select: {
-            enrollmentNo: true,
-            program: true,
-            graduationYear: true,
-            user: { select: { fullName: true } },
-          },
-        },
-        nominatedBy: { select: { fullName: true } },
-        votes: true,
-      },
+      include: NOMINATION_INCLUDE,
     });
 
-    return {
-      nominationId: created.nominationId,
-      academicYear: created.academicYear,
-      cellId: created.cellId,
-      cellName: created.cell.name,
-      alumniId: created.alumniId,
-      alumniName: created.alumni.user.fullName,
-      enrollmentNo: created.alumni.enrollmentNo,
-      program: created.alumni.program,
-      graduationYear: created.alumni.graduationYear,
-      nominatedBy: created.nominatedById,
-      nominatorName: created.nominatedBy.fullName,
-      justification: created.justification,
-      status: created.status as AwardNominationStatus,
-      certificateUrl: created.certificateUrl,
-      voteCount: created.votes.length,
-      createdAt: created.createdAt.toISOString(),
-    };
+    return mapAwardNominationDTO(created, false);
   }
 
   /**
-   * Retrieves the top shortlist (up to 5) for staff voting.
+   * Retrieves the top shortlist (up to 5) for staff voting (vote counts hidden until result announcement).
    */
   static async getShortlist(academicYear: string): Promise<AwardNominationDTO[]> {
-    const shortlisted = await prisma.awardNomination.findMany({
-      where: {
-        academicYear,
-        status: { in: [AwardNominationStatus.SHORTLISTED, AwardNominationStatus.WINNER] },
-      },
-      include: {
-        cell: { select: { name: true } },
-        alumni: {
-          select: {
-            enrollmentNo: true,
-            program: true,
-            graduationYear: true,
-            user: { select: { fullName: true } },
-          },
+    const [cycleState, shortlisted] = await Promise.all([
+      AwardCycleService.getCycle(academicYear),
+      prisma.awardNomination.findMany({
+        where: {
+          academicYear,
+          status: { in: [AwardNominationStatus.SHORTLISTED, AwardNominationStatus.WINNER] },
         },
-        nominatedBy: { select: { fullName: true } },
-        votes: { select: { voteId: true } },
-      },
-      orderBy: {
-        createdAt: "asc",
-      },
-      take: 5,
-    });
+        include: NOMINATION_INCLUDE,
+        orderBy: {
+          createdAt: "asc",
+        },
+        take: 5,
+      }),
+    ]);
 
-    // If none are explicitly marked shortlisted, return top 5 submitted as draft
     if (shortlisted.length === 0) {
       const topDraft = await prisma.awardNomination.findMany({
         where: { academicYear },
-        include: {
-          cell: { select: { name: true } },
-          alumni: {
-            select: {
-              enrollmentNo: true,
-              program: true,
-              graduationYear: true,
-              user: { select: { fullName: true } },
-            },
-          },
-          nominatedBy: { select: { fullName: true } },
-          votes: { select: { voteId: true } },
-        },
+        include: NOMINATION_INCLUDE,
         orderBy: {
           createdAt: "desc",
         },
         take: 5,
       });
 
-      return topDraft.map((n) => ({
-        nominationId: n.nominationId,
-        academicYear: n.academicYear,
-        cellId: n.cellId,
-        cellName: n.cell.name,
-        alumniId: n.alumniId,
-        alumniName: n.alumni.user.fullName,
-        enrollmentNo: n.alumni.enrollmentNo,
-        program: n.alumni.program,
-        graduationYear: n.alumni.graduationYear,
-        nominatedBy: n.nominatedById,
-        nominatorName: n.nominatedBy.fullName,
-        justification: n.justification,
-        status: n.status as AwardNominationStatus,
-        certificateUrl: n.certificateUrl,
-        voteCount: n.votes.length,
-        createdAt: n.createdAt.toISOString(),
-      }));
+      return topDraft.map((n) => mapAwardNominationDTO(n, cycleState.votesVisible));
     }
 
-    return shortlisted.map((n) => ({
-      nominationId: n.nominationId,
-      academicYear: n.academicYear,
-      cellId: n.cellId,
-      cellName: n.cell.name,
-      alumniId: n.alumniId,
-      alumniName: n.alumni.user.fullName,
-      enrollmentNo: n.alumni.enrollmentNo,
-      program: n.alumni.program,
-      graduationYear: n.alumni.graduationYear,
-      nominatedBy: n.nominatedById,
-      nominatorName: n.nominatedBy.fullName,
-      justification: n.justification,
-      status: n.status as AwardNominationStatus,
-      certificateUrl: n.certificateUrl,
-      voteCount: n.votes.length,
-      createdAt: n.createdAt.toISOString(),
-    }));
+    return shortlisted.map((n) => mapAwardNominationDTO(n, cycleState.votesVisible));
   }
 
   /**
-   * Sets the top 5 finalists to SHORTLISTED status.
+   * Sets the top 5 finalists to SHORTLISTED status before voting begins.
    */
   static async updateShortlist(
     academicYear: string,
     nominationIds: number[]
   ): Promise<AwardNominationDTO[]> {
-    if (nominationIds.length > 5) {
-      throw new Error("Shortlist draft cannot exceed 5 nominees.");
-    }
-
-    // Reset others in this academic year if they were shortlisted (not winners)
-    await prisma.awardNomination.updateMany({
-      where: {
-        academicYear,
-        status: AwardNominationStatus.SHORTLISTED,
-      },
-      data: {
-        status: AwardNominationStatus.SUBMITTED,
-      },
-    });
-
-    // Mark selected as shortlisted
-    await prisma.awardNomination.updateMany({
-      where: {
-        nominationId: { in: nominationIds },
-        academicYear,
-      },
-      data: {
-        status: AwardNominationStatus.SHORTLISTED,
-      },
-    });
-
+    await AwardCycleService.applyShortlistSelection(academicYear, nominationIds);
     return this.getShortlist(academicYear);
   }
 
   /**
-   * Casts a vote during the staff voting round.
-   * Enforces 1 vote per staff member per academic year.
+   * Casts a vote during the open voting window (1 vote per staff member per academic year).
    */
   static async castVote(
     input: CastAwardVoteInput,
     voterId: number
   ): Promise<{ voteId: number; message: string }> {
+    const cycleState = await AwardCycleService.getCycle(input.academicYear);
+    if (!cycleState.canVote) {
+      throw new Error(
+        cycleState.phase === "VOTING_SCHEDULED"
+          ? `Voting window opens on ${cycleState.votingStartAt?.slice(0, 10) ?? "the configured date"}.`
+          : cycleState.phase === "VOTING_ENDED"
+            ? "The voting window has closed. Wait for the HOD to extend the deadline or announce the result."
+            : cycleState.phase === "COMPLETED"
+              ? `Voting for ${input.academicYear} has already closed and the winner has been announced.`
+              : `Voting window for ${input.academicYear} is locked until nominations finish and the HOD opens voting.`
+      );
+    }
+
     // 1. Check if voter already voted in this academic year
     const existingVote = await prisma.awardVote.findUnique({
       where: {
@@ -458,13 +353,24 @@ export class AwardsService {
       );
     }
 
-    // 2. Validate nomination exists
+    // 2. Validate nomination exists in this academic year
     const nomination = await prisma.awardNomination.findUnique({
       where: { nominationId: input.nominationId },
     });
 
-    if (!nomination) {
-      throw new Error("Target award nomination not found.");
+    if (!nomination || nomination.academicYear !== input.academicYear) {
+      throw new Error("Target award nomination not found for this academic year.");
+    }
+
+    const shortlistedCount = await prisma.awardNomination.count({
+      where: {
+        academicYear: input.academicYear,
+        status: AwardNominationStatus.SHORTLISTED,
+      },
+    });
+
+    if (shortlistedCount > 0 && nomination.status !== AwardNominationStatus.SHORTLISTED) {
+      throw new Error("Votes can only be cast for shortlisted award finalists.");
     }
 
     // 3. Create vote
@@ -512,95 +418,32 @@ export class AwardsService {
   }
 
   /**
-   * Confirms the winner and generates official certificate metadata.
+   * Confirms a winner via legacy endpoint while keeping cycle completion & notifications intact.
    */
   static async confirmWinner(
     nominationId: number,
-    adminUserId: number
+    adminUserId: number,
+    clientOrigin = "http://localhost:5173"
   ): Promise<AwardNominationDTO> {
     const nomination = await prisma.awardNomination.findUnique({
       where: { nominationId },
-      include: {
-        alumni: {
-          select: {
-            enrollmentNo: true,
-            program: true,
-            graduationYear: true,
-            user: { select: { fullName: true } },
-          },
-        },
-        cell: { select: { name: true } },
-      },
+      select: { academicYear: true },
     });
 
     if (!nomination) {
       throw new Error("Nomination not found.");
     }
 
-    const certificateUrl = `/certificates/MES-IMCC-AWARD-${nomination.academicYear.replace(
-      "/",
-      "-"
-    )}-${nominationId}.pdf`;
-
-    const updated = await prisma.awardNomination.update({
-      where: { nominationId },
-      data: {
-        status: AwardNominationStatus.WINNER,
-        certificateUrl,
-      },
-      include: {
-        cell: { select: { name: true } },
-        alumni: {
-          select: {
-            enrollmentNo: true,
-            program: true,
-            graduationYear: true,
-            user: { select: { fullName: true } },
-          },
-        },
-        nominatedBy: { select: { fullName: true } },
-        votes: true,
-      },
-    });
-
-    // Also write an audit log
-    await prisma.auditLog.create({
-      data: {
-        userId: adminUserId,
-        action: "AWARD_WINNER_CONFIRMED",
-        entityType: "AwardNomination",
-        entityId: nominationId,
-        details: JSON.stringify({
-          alumniId: nomination.alumniId,
-          academicYear: nomination.academicYear,
-          certificateUrl,
-        }),
-        ipAddress: "127.0.0.1",
-      },
-    });
-
-    return {
-      nominationId: updated.nominationId,
-      academicYear: updated.academicYear,
-      cellId: updated.cellId,
-      cellName: updated.cell.name,
-      alumniId: updated.alumniId,
-      alumniName: updated.alumni.user.fullName,
-      enrollmentNo: updated.alumni.enrollmentNo,
-      program: updated.alumni.program,
-      graduationYear: updated.alumni.graduationYear,
-      nominatedBy: updated.nominatedById,
-      nominatorName: updated.nominatedBy.fullName,
-      justification: updated.justification,
-      status: updated.status as AwardNominationStatus,
-      certificateUrl: updated.certificateUrl,
-      voteCount: updated.votes.length,
-      createdAt: updated.createdAt.toISOString(),
-    };
+    const res = await AwardCycleService.announceResult(
+      { academicYear: nomination.academicYear, winnerNominationId: nominationId },
+      adminUserId,
+      clientOrigin
+    );
+    return res.winner;
   }
 
   /**
-   * Retrieves winner for an academic year.
+   * Retrieves winner for an academic year (with revealed vote count).
    */
   static async getWinner(academicYear: string): Promise<AwardNominationDTO | null> {
     const winner = await prisma.awardNomination.findFirst({
@@ -608,40 +451,11 @@ export class AwardsService {
         academicYear,
         status: AwardNominationStatus.WINNER,
       },
-      include: {
-        cell: { select: { name: true } },
-        alumni: {
-          select: {
-            enrollmentNo: true,
-            program: true,
-            graduationYear: true,
-            user: { select: { fullName: true } },
-          },
-        },
-        nominatedBy: { select: { fullName: true } },
-        votes: true,
-      },
+      include: NOMINATION_INCLUDE,
     });
 
     if (!winner) return null;
 
-    return {
-      nominationId: winner.nominationId,
-      academicYear: winner.academicYear,
-      cellId: winner.cellId,
-      cellName: winner.cell.name,
-      alumniId: winner.alumniId,
-      alumniName: winner.alumni.user.fullName,
-      enrollmentNo: winner.alumni.enrollmentNo,
-      program: winner.alumni.program,
-      graduationYear: winner.alumni.graduationYear,
-      nominatedBy: winner.nominatedById,
-      nominatorName: winner.nominatedBy.fullName,
-      justification: winner.justification,
-      status: winner.status as AwardNominationStatus,
-      certificateUrl: winner.certificateUrl,
-      voteCount: winner.votes.length,
-      createdAt: winner.createdAt.toISOString(),
-    };
+    return mapAwardNominationDTO(winner, true);
   }
 }
