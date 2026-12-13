@@ -10,19 +10,165 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "./client";
 import { getCurrentAcademicYear } from "@/lib/utils";
 import {
-  LeaderboardEntryDTO,
+  AnnounceAwardResultInput,
+  AwardCycleDTO,
   AwardNominationDTO,
-  CreateAwardNominationInput,
   CastAwardVoteInput,
+  CloseNominationWindowInput,
+  CloseVotingWindowInput,
+  CreateAwardNominationInput,
+  ExtendNominationWindowInput,
+  ExtendVotingWindowInput,
+  LeaderboardEntryDTO,
+  OpenNominationWindowInput,
+  OpenVotingWindowInput,
 } from "@almalink/shared";
 
 export const LEADERBOARD_QUERY_KEY = "leaderboard";
+export const AWARD_CYCLE_QUERY_KEY = "award_cycle";
 export const NOMINATIONS_QUERY_KEY = "award_nominations";
 export const SHORTLIST_QUERY_KEY = "award_shortlist";
 export const VOTING_STATUS_QUERY_KEY = "award_voting_status";
 export const WINNER_QUERY_KEY = "award_winner";
 
-export type { LeaderboardEntryDTO, AwardNominationDTO };
+export type { AwardCycleDTO, AwardNominationDTO, LeaderboardEntryDTO };
+
+export interface AwardCycleMutationResponse {
+  status: string;
+  message: string;
+  data: AwardCycleDTO;
+  notifiedCoordinatorsCount?: number;
+  winner?: AwardNominationDTO;
+  wasTie?: boolean;
+}
+
+function invalidateAwardQueries(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: [AWARD_CYCLE_QUERY_KEY] });
+  queryClient.invalidateQueries({ queryKey: [NOMINATIONS_QUERY_KEY] });
+  queryClient.invalidateQueries({ queryKey: [SHORTLIST_QUERY_KEY] });
+  queryClient.invalidateQueries({ queryKey: [VOTING_STATUS_QUERY_KEY] });
+  queryClient.invalidateQueries({ queryKey: [WINNER_QUERY_KEY] });
+  queryClient.invalidateQueries({ queryKey: [LEADERBOARD_QUERY_KEY] });
+}
+
+export function useAwardCycle(academicYear = getCurrentAcademicYear()) {
+  return useQuery<AwardCycleDTO>({
+    queryKey: [AWARD_CYCLE_QUERY_KEY, academicYear],
+    queryFn: async () => {
+      const { data } = await apiClient.get<{
+        status: string;
+        data: AwardCycleDTO;
+      }>("/awards/cycle", { params: { academicYear } });
+      return data.data;
+    },
+    staleTime: 1000 * 60,
+  });
+}
+
+export function useOpenNominationWindow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: OpenNominationWindowInput) => {
+      const { data } = await apiClient.post<AwardCycleMutationResponse>(
+        "/awards/cycle/open",
+        payload
+      );
+      return data;
+    },
+    onSuccess: () => invalidateAwardQueries(queryClient),
+  });
+}
+
+export function useExtendNominationWindow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: ExtendNominationWindowInput) => {
+      const { data } = await apiClient.patch<AwardCycleMutationResponse>(
+        "/awards/cycle/extend",
+        payload
+      );
+      return data;
+    },
+    onSuccess: () => invalidateAwardQueries(queryClient),
+  });
+}
+
+export function useCloseNominationWindow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: CloseNominationWindowInput) => {
+      const { data } = await apiClient.post<AwardCycleMutationResponse>(
+        "/awards/cycle/close-nomination",
+        payload
+      );
+      return data;
+    },
+    onSuccess: () => invalidateAwardQueries(queryClient),
+  });
+}
+
+export function useOpenVotingWindow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: OpenVotingWindowInput) => {
+      const { data } = await apiClient.post<AwardCycleMutationResponse>(
+        "/awards/cycle/open-voting",
+        payload
+      );
+      return data;
+    },
+    onSuccess: () => invalidateAwardQueries(queryClient),
+  });
+}
+
+export function useExtendVotingWindow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: ExtendVotingWindowInput) => {
+      const { data } = await apiClient.patch<AwardCycleMutationResponse>(
+        "/awards/cycle/extend-voting",
+        payload
+      );
+      return data;
+    },
+    onSuccess: () => invalidateAwardQueries(queryClient),
+  });
+}
+
+export function useCloseVotingWindow() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: CloseVotingWindowInput) => {
+      const { data } = await apiClient.post<AwardCycleMutationResponse>(
+        "/awards/cycle/close-voting",
+        payload
+      );
+      return data;
+    },
+    onSuccess: () => invalidateAwardQueries(queryClient),
+  });
+}
+
+export function useAnnounceAwardResult() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: AnnounceAwardResultInput) => {
+      const { data } = await apiClient.post<AwardCycleMutationResponse>(
+        "/awards/cycle/announce-result",
+        payload
+      );
+      return data;
+    },
+    onSuccess: () => invalidateAwardQueries(queryClient),
+  });
+}
 
 export function useLeaderboard(filters: {
   academicYear?: string;
@@ -171,6 +317,7 @@ export function useConfirmAwardWinner() {
       queryClient.invalidateQueries({ queryKey: [WINNER_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [NOMINATIONS_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [SHORTLIST_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [AWARD_CYCLE_QUERY_KEY] });
     },
   });
 }

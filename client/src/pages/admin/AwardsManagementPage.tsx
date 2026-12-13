@@ -13,23 +13,39 @@
  */
 
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import {
+  useAwardCycle,
+  useOpenNominationWindow,
+  useExtendNominationWindow,
+  useCloseNominationWindow,
+  useOpenVotingWindow,
+  useExtendVotingWindow,
+  useCloseVotingWindow,
+  useAnnounceAwardResult,
   useAwardNominations,
   useCreateNomination,
   useAwardShortlist,
+  useUpdateShortlist,
   useVotingStatus,
   useCastAwardVote,
-  useConfirmAwardWinner,
   useAwardWinner,
 } from "@/api/awards.api";
-import { useCells } from "@/api/staff-cells.api";
 import { alumniDirectoryApi } from "@/api/alumni-directory.api";
 import { getStoredUser } from "@/lib/auth-storage";
-import { getCurrentAcademicYear } from "@/lib/utils";
-import { AwardNominationStatus } from "@almalink/shared";
+import { getCurrentAcademicYear, getErrorMessage } from "@/lib/utils";
+import { AwardNominationDTO, AwardNominationStatus } from "@almalink/shared";
+import {
+  AnnounceResultModal,
+  AwardCycleBanner,
+  CloseWindowModal,
+  ExtendWindowModal,
+  OpenWindowDatesModal,
+  formatIstDateLabel,
+} from "@/components/modules/awards/AwardCycleGovernance";
 import {
   Award,
   Trophy,
@@ -40,6 +56,8 @@ import {
   Download,
   Printer,
   AlertCircle,
+  Lock,
+  Star,
   X,
   Quote,
 } from "lucide-react";
@@ -48,12 +66,21 @@ export const AwardsManagementPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"NOMINATIONS" | "VOTING" | "WINNER">("NOMINATIONS");
   const academicYear = getCurrentAcademicYear();
 
-  // Nomination form modal state
+  // Nomination form modal state (Coordinator only)
   const [isNominateModalOpen, setIsNominateModalOpen] = useState(false);
   const [nomAlumniId, setNomAlumniId] = useState<number>(0);
-  const [nomCellId, setNomCellId] = useState<number>(0);
   const [nomJustification, setNomJustification] = useState<string>("");
   const [formError, setFormError] = useState<string | null>(null);
+
+  // HOD Cycle Governance modals & feedback
+  const [windowModalKind, setWindowModalKind] = useState<"nomination" | "voting" | null>(null);
+  const [extendModalKind, setExtendModalKind] = useState<"nomination" | "voting" | null>(null);
+  const [closeModalKind, setCloseModalKind] = useState<"nomination" | "voting" | null>(null);
+  const [isAnnounceModalOpen, setIsAnnounceModalOpen] = useState(false);
+  const [announceTiedCandidates, setAnnounceTiedCandidates] = useState<AwardNominationDTO[]>([]);
+  const [cycleModalError, setCycleModalError] = useState<string | null>(null);
+  const [cycleSuccessMsg, setCycleSuccessMsg] = useState<string | null>(null);
+  const [cycleErrorMsg, setCycleErrorMsg] = useState<string | null>(null);
 
   // Voting state
   const [selectedBallotId, setSelectedBallotId] = useState<number | null>(null);
@@ -65,28 +92,21 @@ export const AwardsManagementPage: React.FC = () => {
   const userCellId = currentUser?.cellId ?? undefined;
   const userCellName = currentUser?.cellName || "Assigned Cell";
 
-  const { data: cellsList = [] } = useCells(!isCoordinator);
   const { data: verifiedAlumniRes } = useQuery({
     queryKey: ["verified-alumni-options"],
     queryFn: () => alumniDirectoryApi.getAlumniList({ status: "VERIFIED", limit: 100 }),
+    enabled: isCoordinator,
   });
   const verifiedAlumni = verifiedAlumniRes?.data || [];
 
   useEffect(() => {
-    if (userCellId) {
-      setNomCellId(userCellId);
-    } else if (cellsList.length > 0) {
-      setNomCellId(cellsList[0].cellId);
-    }
-  }, [userCellId, cellsList]);
-
-  useEffect(() => {
-    if (verifiedAlumni.length > 0) {
+    if (verifiedAlumni.length > 0 && nomAlumniId === 0) {
       setNomAlumniId(verifiedAlumni[0].alumniId);
     }
-  }, [verifiedAlumni]);
+  }, [verifiedAlumni, nomAlumniId]);
 
   // API hooks
+  const { data: cycle, isLoading: loadingCycle } = useAwardCycle(academicYear);
   const { data: nominations = [], isLoading: loadingNominations } = useAwardNominations({
     academicYear,
   });
@@ -94,14 +114,186 @@ export const AwardsManagementPage: React.FC = () => {
   const { data: votingStatus } = useVotingStatus(academicYear);
   const { data: currentWinner } = useAwardWinner(academicYear);
 
+  const openNominationMutation = useOpenNominationWindow();
+  const extendNominationMutation = useExtendNominationWindow();
+  const closeNominationMutation = useCloseNominationWindow();
+  const openVotingMutation = useOpenVotingWindow();
+  const extendVotingMutation = useExtendVotingWindow();
+  const closeVotingMutation = useCloseVotingWindow();
+  const announceResultMutation = useAnnounceAwardResult();
+  const updateShortlistMutation = useUpdateShortlist();
   const createNominationMutation = useCreateNomination();
   const castVoteMutation = useCastAwardVote();
-  const confirmWinnerMutation = useConfirmAwardWinner();
 
-  // Handle Nomination Submission
+  const myCellNominationsCount = userCellId
+    ? nominations.filter((n) => n.cellId === userCellId).length
+    : 0;
+
+  const explicitShortlistIds = nominations
+    .filter((n) => n.status === AwardNominationStatus.SHORTLISTED)
+    .map((n) => n.nominationId);
+
+  const isVotingLifecycleStarted = Boolean(
+    cycle?.phase === "VOTING_SCHEDULED" ||
+    cycle?.phase === "VOTING_OPEN" ||
+    cycle?.phase === "VOTING_ENDED" ||
+    cycle?.phase === "COMPLETED"
+  );
+
+  // Handle Opening / Editing Nomination or Voting Window Dates
+  const handleWindowDatesSubmit = async (payload: {
+    academicYear: string;
+    startDate: string;
+    endDate: string;
+    shortlistNominationIds?: number[];
+    message?: string;
+  }) => {
+    setCycleModalError(null);
+    setCycleSuccessMsg(null);
+    setCycleErrorMsg(null);
+    try {
+      if (windowModalKind === "voting") {
+        const res = await openVotingMutation.mutateAsync({
+          academicYear: payload.academicYear,
+          votingStartAt: payload.startDate,
+          votingEndAt: payload.endDate,
+          shortlistNominationIds: payload.shortlistNominationIds,
+          message: payload.message,
+        });
+        setWindowModalKind(null);
+        setCycleSuccessMsg(res.message);
+        setActiveTab("VOTING");
+      } else {
+        const res = await openNominationMutation.mutateAsync({
+          academicYear: payload.academicYear,
+          nominationStartAt: payload.startDate,
+          nominationEndAt: payload.endDate,
+          message: payload.message,
+        });
+        setWindowModalKind(null);
+        setCycleSuccessMsg(res.message);
+      }
+    } catch (err) {
+      setCycleModalError(getErrorMessage(err, "Failed to save window schedule."));
+    }
+  };
+
+  // Handle Extending Nomination or Voting Closing Date
+  const handleExtendWindowSubmit = async (payload: {
+    academicYear: string;
+    newEndAt: string;
+    message?: string;
+  }) => {
+    setCycleModalError(null);
+    setCycleSuccessMsg(null);
+    setCycleErrorMsg(null);
+    try {
+      const res =
+        extendModalKind === "voting"
+          ? await extendVotingMutation.mutateAsync({
+              academicYear: payload.academicYear,
+              votingEndAt: payload.newEndAt,
+              message: payload.message,
+            })
+          : await extendNominationMutation.mutateAsync({
+              academicYear: payload.academicYear,
+              nominationEndAt: payload.newEndAt,
+              message: payload.message,
+            });
+      setExtendModalKind(null);
+      setCycleSuccessMsg(res.message);
+    } catch (err) {
+      setCycleModalError(getErrorMessage(err, "Failed to extend closing date."));
+    }
+  };
+
+  // Handle Closing Nomination or Voting Window Early
+  const handleCloseWindowConfirm = async (payload: { academicYear: string; message?: string }) => {
+    setCycleModalError(null);
+    setCycleSuccessMsg(null);
+    setCycleErrorMsg(null);
+    try {
+      const res =
+        closeModalKind === "voting"
+          ? await closeVotingMutation.mutateAsync(payload)
+          : await closeNominationMutation.mutateAsync(payload);
+      setCloseModalKind(null);
+      setCycleSuccessMsg(res.message);
+    } catch (err) {
+      setCycleModalError(getErrorMessage(err, "Failed to close window."));
+    }
+  };
+
+  // Handle Announcing Final Result (with blind 409 tie-breaker handling)
+  const handleAnnounceResultSubmit = async (payload: {
+    academicYear: string;
+    winnerNominationId?: number;
+    message?: string;
+  }) => {
+    setCycleModalError(null);
+    setCycleSuccessMsg(null);
+    setCycleErrorMsg(null);
+    try {
+      const res = await announceResultMutation.mutateAsync(payload);
+      setIsAnnounceModalOpen(false);
+      setAnnounceTiedCandidates([]);
+      setCycleSuccessMsg(res.message);
+      setActiveTab("WINNER");
+    } catch (err) {
+      const axiosResp = (
+        err as {
+          response?: {
+            status?: number;
+            data?: { message?: string; tiedCandidates?: AwardNominationDTO[] };
+          };
+        }
+      )?.response;
+      if (axiosResp?.status === 409 && Array.isArray(axiosResp.data?.tiedCandidates)) {
+        setAnnounceTiedCandidates(axiosResp.data.tiedCandidates);
+        setCycleModalError(
+          axiosResp.data.message || "Tie detected — select one of the tied finalists."
+        );
+        return;
+      }
+      setCycleModalError(getErrorMessage(err, "Failed to announce award result."));
+    }
+  };
+
+  // Handle HOD toggling shortlist nominee before voting opens
+  const handleToggleShortlist = async (nominationId: number) => {
+    setCycleErrorMsg(null);
+    setCycleSuccessMsg(null);
+    const isCurrentlyShortlisted = explicitShortlistIds.includes(nominationId);
+    if (!isCurrentlyShortlisted && explicitShortlistIds.length >= 5) {
+      setCycleErrorMsg("Top shortlist draft cannot exceed 5 nominees.");
+      return;
+    }
+
+    const nextIds = isCurrentlyShortlisted
+      ? explicitShortlistIds.filter((id) => id !== nominationId)
+      : [...explicitShortlistIds, nominationId];
+
+    try {
+      await updateShortlistMutation.mutateAsync({ academicYear, nominationIds: nextIds });
+    } catch (err) {
+      setCycleErrorMsg(getErrorMessage(err, "Failed to update finalist shortlist."));
+    }
+  };
+
+  // Handle Nomination Submission (Cell Coordinator Only)
   const handleNominationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    if (!userCellId) {
+      setFormError("Your coordinator account is not assigned to a cell.");
+      return;
+    }
+
+    if (!nomAlumniId) {
+      setFormError("Please select a verified alumnus to nominate.");
+      return;
+    }
 
     if (nomJustification.trim().length < 20) {
       setFormError("Citation must be at least 20 characters explaining the alumnus's impact.");
@@ -111,14 +303,17 @@ export const AwardsManagementPage: React.FC = () => {
     try {
       await createNominationMutation.mutateAsync({
         academicYear,
-        cellId: nomCellId,
+        cellId: userCellId,
         alumniId: nomAlumniId,
         justification: nomJustification.trim(),
       });
       setIsNominateModalOpen(false);
       setNomJustification("");
-    } catch (err: any) {
-      setFormError(err.message || "Failed to submit nomination. Check quota limit.");
+      setCycleSuccessMsg("Nomination submitted for your cell.");
+    } catch (err) {
+      setFormError(
+        getErrorMessage(err, "Failed to submit nomination. Check quota and window status.")
+      );
     }
   };
 
@@ -132,32 +327,15 @@ export const AwardsManagementPage: React.FC = () => {
         academicYear,
       });
       setVoteSuccessMsg("Your official vote has been recorded. Thank you for participating!");
-    } catch (err: any) {
-      setVoteErrorMsg(err.message || "Could not cast vote");
+    } catch (err) {
+      setVoteErrorMsg(getErrorMessage(err, "Could not cast vote."));
     }
   };
 
-  // Handle Winner Confirmation
-  const handleConfirmWinner = async (nominationId: number) => {
-    if (
-      !window.confirm(
-        "Confirm this alumnus as the official MES IMCC Alumni of the Year and generate digital certificate?"
-      )
-    ) {
-      return;
-    }
-
-    setVoteErrorMsg(null);
-    try {
-      await confirmWinnerMutation.mutateAsync({ nominationId });
-      setActiveTab("WINNER");
-    } catch (err: any) {
-      setVoteErrorMsg(err.message || "Failed to confirm winner");
-    }
-  };
-
-  // Total votes cast across finalists
-  const totalVotesCast = shortlist.reduce((acc, curr) => acc + (curr.voteCount || 0), 0);
+  // Total votes cast across finalists (only computed when votes are visible after result announcement)
+  const totalVotesCast = cycle?.votesVisible
+    ? shortlist.reduce((acc, curr) => acc + (curr.voteCount ?? 0), 0)
+    : 0;
 
   return (
     <div className="min-h-screen bg-[#F6F7FA] text-slate-800 antialiased flex flex-col lg:flex-row">
@@ -198,37 +376,121 @@ export const AwardsManagementPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
-              <button
-                onClick={() => setIsNominateModalOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-iris hover:bg-brand-iris/90 text-white font-semibold text-sm transition-all shadow-sm shrink-0"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Nominate Cell Alumnus</span>
-              </button>
-            </div>
+            {isCoordinator && (
+              <div className="flex items-center gap-3 shrink-0">
+                {cycle?.canNominate ? (
+                  <button
+                    onClick={() => {
+                      setFormError(null);
+                      setIsNominateModalOpen(true);
+                    }}
+                    disabled={!userCellId || myCellNominationsCount >= 3}
+                    title={
+                      !userCellId
+                        ? "Assign a cell to your coordinator account first"
+                        : myCellNominationsCount >= 3
+                          ? "Maximum 3 nominations per cell already submitted"
+                          : "Submit cell alumni nomination"
+                    }
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-iris hover:bg-brand-iris/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition-all shadow-sm shrink-0"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>
+                      {myCellNominationsCount >= 3
+                        ? "Cell Quota Full (3/3)"
+                        : `Nominate Cell Alumnus (${myCellNominationsCount}/3)`}
+                    </span>
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold">
+                    <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    {cycle?.phase === "NOMINATION_SCHEDULED"
+                      ? `Opens ${formatIstDateLabel(cycle.nominationStartAt)}`
+                      : isVotingLifecycleStarted
+                        ? "Nominations Locked"
+                        : "Nominations Closed"}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
+          {/* Award Cycle Governance Banner (Window Dates, Phase & HOD Controls) */}
+          <AwardCycleBanner
+            cycle={cycle}
+            isLoading={loadingCycle}
+            isCoordinator={isCoordinator}
+            nominationsCount={nominations.length}
+            feedbackSuccess={cycleSuccessMsg}
+            feedbackError={cycleErrorMsg}
+            onDismissFeedback={() => {
+              setCycleSuccessMsg(null);
+              setCycleErrorMsg(null);
+            }}
+            onOpenNominationClick={() => {
+              setCycleModalError(null);
+              setWindowModalKind("nomination");
+            }}
+            onExtendNominationClick={() => {
+              setCycleModalError(null);
+              setExtendModalKind("nomination");
+            }}
+            onCloseNominationClick={() => {
+              setCycleModalError(null);
+              setCloseModalKind("nomination");
+            }}
+            onOpenVotingClick={() => {
+              setCycleModalError(null);
+              setWindowModalKind("voting");
+            }}
+            onExtendVotingClick={() => {
+              setCycleModalError(null);
+              setExtendModalKind("voting");
+            }}
+            onCloseVotingClick={() => {
+              setCycleModalError(null);
+              setCloseModalKind("voting");
+            }}
+            onAnnounceResultClick={() => {
+              setCycleModalError(null);
+              setAnnounceTiedCandidates([]);
+              setIsAnnounceModalOpen(true);
+            }}
+          />
+
           {/* Navigation Tabs */}
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
             {[
               {
                 id: "NOMINATIONS",
                 label: "1. Cell Nominations",
                 icon: FileCheck2,
-                badge: `${nominations.length} Nominees`,
+                badge: isVotingLifecycleStarted
+                  ? `${nominations.length} · Locked`
+                  : `${nominations.length} Nominees`,
               },
               {
                 id: "VOTING",
                 label: "2. Staff Voting Round",
                 icon: Vote,
-                badge: votingStatus?.hasVoted ? "Ballot Cast" : "Voting Open",
+                badge:
+                  cycle?.phase === "COMPLETED"
+                    ? "Result Announced"
+                    : !isVotingLifecycleStarted
+                      ? "Locked"
+                      : cycle?.phase === "VOTING_ENDED"
+                        ? "Voting Ended"
+                        : cycle?.phase === "VOTING_SCHEDULED"
+                          ? "Scheduled"
+                          : votingStatus?.hasVoted
+                            ? "Ballot Cast"
+                            : "Voting Open",
               },
               {
                 id: "WINNER",
                 label: "3. Winner & Certificate",
                 icon: Trophy,
-                badge: currentWinner ? "Winner Crowned" : "Pending",
+                badge: currentWinner ? "Announced" : "Pending",
               },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -260,20 +522,21 @@ export const AwardsManagementPage: React.FC = () => {
           {/* TAB 1: CELL NOMINATIONS (Figma 3314:46554) */}
           {activeTab === "NOMINATIONS" && (
             <div className="space-y-6">
-              {/* Quota Rules Notice */}
+              {/* Quota & Governance Rules Notice */}
               <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="text-xs text-amber-900 leading-relaxed">
-                  <span className="font-bold">Nomination Policy:</span> Each Cell Coordinator may
-                  nominate a maximum of <strong>3 alumni contributors</strong> per academic year who
-                  have verified attendance records. College administration will draft the Top 5
-                  Shortlist for staff voting.
+                  <span className="font-bold">Nomination Governance:</span> Only{" "}
+                  <strong>Cell Coordinators</strong> may submit nominations (up to{" "}
+                  <strong>3 alumni contributors per cell</strong> per academic year) while the
+                  nomination window is open. The HOD configures window dates, curates the Top 5
+                  finalist shortlist, and opens the voting round after the closing date passes.
                 </div>
               </div>
 
               {/* Nominations Table / Grid */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="font-semibold text-slate-900 text-sm">
                       Submitted Nominations — AY {academicYear}
@@ -282,9 +545,16 @@ export const AwardsManagementPage: React.FC = () => {
                       Review citations submitted by respective IMCC cell coordinators.
                     </p>
                   </div>
-                  <span className="text-xs font-medium px-2.5 py-1 bg-slate-100 text-slate-600 rounded-full">
-                    {nominations.length} Active Nominations
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {!isCoordinator && nominations.length > 0 && (
+                      <span className="text-xs font-semibold px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-full">
+                        {explicitShortlistIds.length}/5 Shortlisted Finalists
+                      </span>
+                    )}
+                    <span className="text-xs font-medium px-2.5 py-1 bg-slate-100 text-slate-600 rounded-full">
+                      {nominations.length} Active Nominations
+                    </span>
+                  </div>
                 </div>
 
                 {loadingNominations ? (
@@ -295,9 +565,12 @@ export const AwardsManagementPage: React.FC = () => {
                   <div className="p-12 text-center">
                     <Award className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                     <h4 className="font-medium text-slate-700 text-sm">No nominations yet</h4>
-                    <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                      Click the "Nominate Cell Alumnus" button above to submit your cell's first
-                      nominee.
+                    <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                      {isCoordinator
+                        ? cycle?.canNominate
+                          ? 'Click "Nominate Cell Alumnus" above to submit your cell\'s first nominee.'
+                          : "Cell Coordinators can nominate contributors once the HOD opens the nomination window."
+                        : "Cell Coordinators submit nominees once the nomination window opens. You can monitor submissions and shortlist finalists here."}
                     </p>
                   </div>
                 ) : (
@@ -340,19 +613,35 @@ export const AwardsManagementPage: React.FC = () => {
                               Nominated by: <strong>{nom.nominatorName}</strong>
                             </span>
                             <span>•</span>
-                            <span>Votes Received: {nom.voteCount || 0}</span>
+                            {cycle?.votesVisible ? (
+                              <span className="font-semibold text-slate-600">
+                                Votes Received: {nom.voteCount ?? 0}
+                              </span>
+                            ) : (
+                              <span>Votes hidden until result announcement</span>
+                            )}
                           </div>
                         </div>
 
-                        {/* Admin Action: Confirm winner direct shortcut if in shortlisted status */}
-                        {!isCoordinator && nom.status === AwardNominationStatus.SHORTLISTED && (
-                          <button
-                            onClick={() => handleConfirmWinner(nom.nominationId)}
-                            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-lg text-xs transition-colors shrink-0 flex items-center gap-1.5 shadow-sm"
-                          >
-                            <Trophy className="w-3.5 h-3.5" />
-                            Crown as Winner
-                          </button>
+                        {/* Admin Shortlist curation while in nomination phase */}
+                        {!isCoordinator && !currentWinner && cycle?.canExtendNomination && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={updateShortlistMutation.isPending}
+                              onClick={() => handleToggleShortlist(nom.nominationId)}
+                              className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-1.5 ${
+                                nom.status === AwardNominationStatus.SHORTLISTED
+                                  ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
+                                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                              }`}
+                            >
+                              <Star className="w-3.5 h-3.5" />
+                              {nom.status === AwardNominationStatus.SHORTLISTED
+                                ? "Shortlisted Finalist"
+                                : "Add to Shortlist"}
+                            </button>
+                          </div>
                         )}
                       </div>
                     ))}
@@ -387,14 +676,72 @@ export const AwardsManagementPage: React.FC = () => {
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                       Your Ballot Has Been Cast
                     </div>
-                  ) : (
+                  ) : cycle?.canVote ? (
                     <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold">
                       <Vote className="w-4 h-4 text-amber-600" />
                       Ballot Ready to Cast
                     </div>
+                  ) : (
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold">
+                      <Lock className="w-4 h-4 text-slate-500" />
+                      {cycle?.phase === "COMPLETED" ? "Voting Closed" : "Voting Not Open Yet"}
+                    </div>
                   )}
                 </div>
               </div>
+
+              {!cycle?.canVote && (
+                <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-xs text-slate-600">
+                    <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                    <span>
+                      {cycle?.phase === "COMPLETED"
+                        ? "Voting has concluded and the official winner has been announced on the Leaderboard."
+                        : cycle?.phase === "VOTING_ENDED"
+                          ? "The voting window has ended. Final tallies remain confidential until the HOD clicks Announce Result."
+                          : cycle?.phase === "VOTING_SCHEDULED"
+                            ? `Voting is scheduled to open on ${formatIstDateLabel(cycle.votingStartAt)}.`
+                            : "Voting window is locked until the nomination window ends or is closed by the HOD."}
+                    </span>
+                  </div>
+                  {!isCoordinator && cycle?.canOpenVoting && nominations.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCycleModalError(null);
+                        setWindowModalKind("voting");
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0"
+                    >
+                      <Vote className="w-3.5 h-3.5" />
+                      Open Voting Window
+                    </button>
+                  )}
+                  {!isCoordinator && cycle?.canAnnounceResult && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCycleModalError(null);
+                        setAnnounceTiedCandidates([]);
+                        setIsAnnounceModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0"
+                    >
+                      <Trophy className="w-3.5 h-3.5" />
+                      Announce Result
+                    </button>
+                  )}
+                  {cycle?.phase === "COMPLETED" && (
+                    <Link
+                      to={isCoordinator ? "/coordinator/leaderboard" : "/admin/leaderboard"}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shrink-0"
+                    >
+                      <Trophy className="w-3.5 h-3.5" />
+                      Check Leaderboard
+                    </Link>
+                  )}
+                </div>
+              )}
 
               {voteSuccessMsg && (
                 <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium rounded-xl flex items-center gap-2">
@@ -419,96 +766,132 @@ export const AwardsManagementPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Shortlist Finalists Ballot Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {shortlist.map((candidate) => {
-                  const isSelected = selectedBallotId === candidate.nominationId;
-                  const isUserVotedForThis =
-                    votingStatus?.votedNominationId === candidate.nominationId;
-                  const votePercent =
-                    totalVotesCast > 0
-                      ? Math.round(((candidate.voteCount || 0) / totalVotesCast) * 100)
-                      : 0;
+              {/* Shortlist Finalists Ballot Cards (Locked prior to Voting Window) */}
+              {!isVotingLifecycleStarted ? (
+                <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
+                  <Lock className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                  <h4 className="font-medium text-slate-700 text-sm">Voting Window Is Locked</h4>
+                  <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                    {cycle?.phase === "NOMINATION_ENDED"
+                      ? "Nominations have ended. Once the HOD opens the voting window with start & end dates, shortlisted finalists will appear here for blind voting."
+                      : "The voting round unlocks only after the nomination period finishes."}
+                  </p>
+                </div>
+              ) : shortlist.length === 0 ? (
+                <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
+                  <Vote className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                  <h4 className="font-medium text-slate-700 text-sm">No finalists on ballot yet</h4>
+                  <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                    Nominations submitted by Cell Coordinators will appear here once shortlisted for
+                    voting.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {shortlist.map((candidate) => {
+                    const isSelected = selectedBallotId === candidate.nominationId;
+                    const isUserVotedForThis =
+                      votingStatus?.votedNominationId === candidate.nominationId;
+                    const canSelectCard = Boolean(cycle?.canVote && !votingStatus?.hasVoted);
+                    const votePercent =
+                      totalVotesCast > 0
+                        ? Math.round(((candidate.voteCount || 0) / totalVotesCast) * 100)
+                        : 0;
 
-                  return (
-                    <div
-                      key={candidate.nominationId}
-                      onClick={() => {
-                        if (!votingStatus?.hasVoted) {
-                          setSelectedBallotId(candidate.nominationId);
-                        }
-                      }}
-                      className={`relative bg-white rounded-xl border p-5 transition-all cursor-pointer ${
-                        isSelected
-                          ? "border-indigo-600 ring-2 ring-indigo-500/20 shadow-md"
-                          : isUserVotedForThis
-                            ? "border-emerald-500 bg-emerald-50/20 shadow-sm"
-                            : "border-slate-200 hover:border-slate-300 shadow-sm"
-                      } ${votingStatus?.hasVoted ? "cursor-default" : ""}`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-sm">
-                            {candidate.alumniName?.charAt(0) || "A"}
-                          </div>
-                          <div>
-                            <div className="font-bold text-slate-900 text-sm">
-                              {candidate.alumniName}
+                    return (
+                      <div
+                        key={candidate.nominationId}
+                        onClick={() => {
+                          if (canSelectCard) {
+                            setSelectedBallotId(candidate.nominationId);
+                          }
+                        }}
+                        className={`relative bg-white rounded-xl border p-5 transition-all ${
+                          canSelectCard ? "cursor-pointer" : "cursor-default"
+                        } ${
+                          isSelected
+                            ? "border-indigo-600 ring-2 ring-indigo-500/20 shadow-md"
+                            : isUserVotedForThis
+                              ? "border-emerald-500 bg-emerald-50/20 shadow-sm"
+                              : "border-slate-200 hover:border-slate-300 shadow-sm"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-sm">
+                              {candidate.alumniName?.charAt(0) || "A"}
                             </div>
-                            <div className="text-xs text-slate-500">
-                              {candidate.program} Class of {candidate.graduationYear} •{" "}
-                              {candidate.cellName}
+                            <div>
+                              <div className="font-bold text-slate-900 text-sm">
+                                {candidate.alumniName}
+                              </div>
+                              <div className="text-xs text-slate-500">
+                                {candidate.program} Class of {candidate.graduationYear} •{" "}
+                                {candidate.cellName}
+                              </div>
                             </div>
                           </div>
+
+                          {/* Radio selector */}
+                          {canSelectCard && (
+                            <div
+                              className={`w-5 h-5 rounded-full border flex items-center justify-center ${
+                                isSelected
+                                  ? "border-indigo-600 bg-indigo-600 text-white"
+                                  : "border-slate-300 bg-white"
+                              }`}
+                            >
+                              {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
+                            </div>
+                          )}
+
+                          {isUserVotedForThis && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                              Your Vote
+                            </span>
+                          )}
                         </div>
 
-                        {/* Radio selector */}
-                        {!votingStatus?.hasVoted && (
-                          <div
-                            className={`w-5 h-5 rounded-full border flex items-center justify-center ${
-                              isSelected
-                                ? "border-indigo-600 bg-indigo-600 text-white"
-                                : "border-slate-300 bg-white"
-                            }`}
-                          >
-                            {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
-                          </div>
-                        )}
+                        {/* Citation */}
+                        <p className="text-xs text-slate-600 mt-3 bg-slate-50 p-2.5 rounded-lg border border-slate-100 italic">
+                          "{candidate.justification}"
+                        </p>
 
-                        {isUserVotedForThis && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                            Your Vote
-                          </span>
-                        )}
+                        {/* Tally Bar (Blind during voting; revealed once HOD announces result) */}
+                        <div className="mt-4 pt-3 border-t border-slate-100">
+                          {cycle?.votesVisible ? (
+                            <div>
+                              <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+                                <span>Final Staff Votes</span>
+                                <span className="font-bold text-slate-700">
+                                  {candidate.voteCount ?? 0} votes ({votePercent}%)
+                                </span>
+                              </div>
+                              <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-indigo-600 rounded-full transition-all duration-500"
+                                  style={{ width: `${votePercent}%` }}
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 text-[11px] font-medium text-slate-500">
+                              <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>
+                                Blind ballot — vote counts remain hidden until HOD announces the
+                                result
+                              </span>
+                            </div>
+                          )}
+                        </div>
                       </div>
-
-                      {/* Citation */}
-                      <p className="text-xs text-slate-600 mt-3 bg-slate-50 p-2.5 rounded-lg border border-slate-100 italic">
-                        "{candidate.justification}"
-                      </p>
-
-                      {/* Live Tally Bar */}
-                      <div className="mt-4 pt-3 border-t border-slate-100">
-                        <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-                          <span>Staff Votes</span>
-                          <span className="font-bold text-slate-700">
-                            {candidate.voteCount || 0} votes ({votePercent}%)
-                          </span>
-                        </div>
-                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-indigo-600 rounded-full transition-all duration-500"
-                            style={{ width: `${votePercent}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Voting Action Button */}
-              {!votingStatus?.hasVoted && (
+              {cycle?.canVote && !votingStatus?.hasVoted && (
                 <div className="flex justify-end">
                   <button
                     disabled={!selectedBallotId || castVoteMutation.isPending}
@@ -559,6 +942,13 @@ export const AwardsManagementPage: React.FC = () => {
                         <FileCheck2 className="w-4 h-4 text-indigo-600" />
                         Print Digital Certificate
                       </button>
+                      <Link
+                        to={isCoordinator ? "/coordinator/leaderboard" : "/admin/leaderboard"}
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-amber-950/30 text-white border border-white/30 font-semibold text-xs hover:bg-amber-950/50 transition-all"
+                      >
+                        <Trophy className="w-4 h-4 text-amber-200" />
+                        Check Leaderboard
+                      </Link>
                     </div>
                   </div>
 
@@ -665,10 +1055,10 @@ export const AwardsManagementPage: React.FC = () => {
               ) : (
                 <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
                   <Trophy className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                  <h4 className="font-medium text-slate-700 text-sm">No Winner Confirmed Yet</h4>
+                  <h4 className="font-medium text-slate-700 text-sm">No Result Announced Yet</h4>
                   <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                    Once the staff voting round finishes, College Administration can crown the
-                    winner from the Staff Voting tab to generate the official certificate.
+                    Once the voting window ends, the HOD clicks Announce Result to publish the
+                    winner on the Leaderboard, notify all staff, and generate the certificate.
                   </p>
                 </div>
               )}
@@ -677,8 +1067,8 @@ export const AwardsManagementPage: React.FC = () => {
         </main>
       </div>
 
-      {/* Nomination Form Modal (Coordinator CTA) */}
-      {isNominateModalOpen && (
+      {/* Nomination Form Modal (Cell Coordinator Only) */}
+      {isCoordinator && isNominateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-2xl max-w-lg w-full flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -705,27 +1095,14 @@ export const AwardsManagementPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Select Cell */}
+              {/* Assigned Cell (Read-Only for Coordinator) */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Nominating Cell
                 </label>
-                <select
-                  value={nomCellId}
-                  onChange={(e) => setNomCellId(parseInt(e.target.value, 10))}
-                  disabled={isCoordinator && !!userCellId}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-70"
-                >
-                  {cellsList.length > 0 ? (
-                    cellsList.map((cell) => (
-                      <option key={cell.cellId} value={cell.cellId}>
-                        {cell.name}
-                      </option>
-                    ))
-                  ) : (
-                    <option value={userCellId ?? 0}>{userCellName}</option>
-                  )}
-                </select>
+                <div className="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-lg text-xs text-slate-700 font-semibold">
+                  {userCellName}
+                </div>
               </div>
 
               {/* Select Alumnus */}
@@ -787,6 +1164,78 @@ export const AwardsManagementPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* HOD Governance Modals */}
+      <OpenWindowDatesModal
+        isOpen={windowModalKind !== null}
+        kind={windowModalKind ?? "nomination"}
+        academicYear={academicYear}
+        initialStartAt={
+          windowModalKind === "voting" ? cycle?.votingStartAt : cycle?.nominationStartAt
+        }
+        initialEndAt={windowModalKind === "voting" ? cycle?.votingEndAt : cycle?.nominationEndAt}
+        isEditing={
+          windowModalKind === "voting"
+            ? cycle?.phase === "VOTING_SCHEDULED" || cycle?.phase === "VOTING_OPEN"
+            : cycle?.phase === "NOMINATION_SCHEDULED" || cycle?.phase === "NOMINATION_OPEN"
+        }
+        nominations={nominations}
+        isSubmitting={
+          windowModalKind === "voting"
+            ? openVotingMutation.isPending
+            : openNominationMutation.isPending
+        }
+        error={cycleModalError}
+        onClose={() => setWindowModalKind(null)}
+        onSubmit={handleWindowDatesSubmit}
+      />
+
+      <ExtendWindowModal
+        isOpen={extendModalKind !== null}
+        kind={extendModalKind ?? "nomination"}
+        academicYear={academicYear}
+        currentEndAt={extendModalKind === "voting" ? cycle?.votingEndAt : cycle?.nominationEndAt}
+        wasClosedEarly={
+          extendModalKind === "voting"
+            ? Boolean(cycle?.votingClosedAt)
+            : Boolean(cycle?.nominationClosedAt)
+        }
+        isSubmitting={
+          extendModalKind === "voting"
+            ? extendVotingMutation.isPending
+            : extendNominationMutation.isPending
+        }
+        error={cycleModalError}
+        onClose={() => setExtendModalKind(null)}
+        onSubmit={handleExtendWindowSubmit}
+      />
+
+      <CloseWindowModal
+        isOpen={closeModalKind !== null}
+        kind={closeModalKind ?? "nomination"}
+        academicYear={academicYear}
+        isSubmitting={
+          closeModalKind === "voting"
+            ? closeVotingMutation.isPending
+            : closeNominationMutation.isPending
+        }
+        error={cycleModalError}
+        onClose={() => setCloseModalKind(null)}
+        onConfirm={handleCloseWindowConfirm}
+      />
+
+      <AnnounceResultModal
+        isOpen={isAnnounceModalOpen}
+        academicYear={academicYear}
+        tiedCandidates={announceTiedCandidates}
+        isSubmitting={announceResultMutation.isPending}
+        error={cycleModalError}
+        onClose={() => {
+          setIsAnnounceModalOpen(false);
+          setAnnounceTiedCandidates([]);
+        }}
+        onSubmit={handleAnnounceResultSubmit}
+      />
     </div>
   );
 };

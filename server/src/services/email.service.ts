@@ -77,6 +77,30 @@ export interface EventAnnouncementEmailParams {
   portalLink: string;
 }
 
+export type AwardCycleEmailEventType =
+  | "NOMINATION_OPENED"
+  | "NOMINATION_EXTENDED"
+  | "NOMINATION_CLOSED"
+  | "VOTING_OPENED"
+  | "VOTING_EXTENDED"
+  | "VOTING_CLOSED"
+  | "WINNER_ANNOUNCED";
+
+export interface AwardCycleEmailParams {
+  toEmail: string;
+  toName: string;
+  cellName?: string | null;
+  academicYear: string;
+  eventType: AwardCycleEmailEventType;
+  windowStartAt?: string | Date | null;
+  windowEndAt?: string | Date | null;
+  hodName: string;
+  customMessage?: string | null;
+  winnerName?: string | null;
+  winnerCellName?: string | null;
+  portalLink: string;
+}
+
 export class EmailService {
   private static getConfig() {
     const apiKey = (process.env.BREVO_API_KEY || "").trim();
@@ -552,6 +576,148 @@ export class EmailService {
       toEmail,
       toName,
       subject: `New IMCC Event Posted: ${activityTitle}`,
+      htmlContent,
+    });
+  }
+
+  /**
+   * Notifies Cell Coordinators / Staff on Award Nomination, Voting Window, and Result Announcement updates.
+   */
+  static async sendAwardCycleNotificationEmail({
+    toEmail,
+    toName,
+    cellName,
+    academicYear,
+    eventType,
+    windowStartAt,
+    windowEndAt,
+    hodName,
+    customMessage,
+    winnerName,
+    winnerCellName,
+    portalLink,
+  }: AwardCycleEmailParams): Promise<boolean> {
+    const safeName = escapeHtml(toName);
+    const safeCell = escapeHtml(cellName || "Engagement Staff");
+    const safeYear = escapeHtml(academicYear);
+    const safeHod = escapeHtml(hodName);
+    const safeWinner = escapeHtml(winnerName || "Award Winner");
+    const safeWinnerCell = escapeHtml(winnerCellName || "IMCC Cell");
+    const startLabel = windowStartAt ? escapeHtml(formatIstDate(windowStartAt)) : null;
+    const endLabel = windowEndAt ? escapeHtml(formatIstDate(windowEndAt)) : null;
+
+    const metaByEvent: Record<
+      AwardCycleEmailEventType,
+      { badge: string; heading: string; summary: string; subject: string; ctaLabel: string }
+    > = {
+      NOMINATION_OPENED: {
+        badge: "Nomination Window Opened",
+        heading: `Alumni Award Nominations Open (${safeYear})`,
+        summary: `${safeHod} has opened the Annual Alumni Award nomination window. As a Cell Coordinator for ${safeCell}, you may nominate up to 3 eligible alumni for your cell during this window.`,
+        subject: `Annual Awards (${academicYear}): Nomination Window Open`,
+        ctaLabel: "Submit Cell Nominations",
+      },
+      NOMINATION_EXTENDED: {
+        badge: "Nomination Deadline Extended",
+        heading: `Nomination Deadline Extended (${safeYear})`,
+        summary: `${safeHod} has extended the nomination closing date for Annual Alumni Awards (${safeYear}). Submit any remaining cell nominations before the revised deadline below.`,
+        subject: `Annual Awards (${academicYear}): Nomination Deadline Extended`,
+        ctaLabel: "Review & Nominate Alumni",
+      },
+      NOMINATION_CLOSED: {
+        badge: "Nomination Window Closed",
+        heading: `Nomination Window Closed (${safeYear})`,
+        summary: `${safeHod} has closed the nomination window for ${safeYear}. Cell nomination submissions are now locked while the HOD finalizes finalists and prepares the voting window.`,
+        subject: `Annual Awards (${academicYear}): Nomination Window Closed`,
+        ctaLabel: "View Awards Status",
+      },
+      VOTING_OPENED: {
+        badge: "Voting Window Opened",
+        heading: `Alumni Award Voting Round Open (${safeYear})`,
+        summary: `The nomination window has concluded and ${safeHod} has opened the blind staff voting window. Review the shortlisted finalists and cast your confidential vote within the voting dates below.`,
+        subject: `Annual Awards (${academicYear}): Voting Window Open`,
+        ctaLabel: "Cast Your Award Vote",
+      },
+      VOTING_EXTENDED: {
+        badge: "Voting Deadline Extended",
+        heading: `Voting Deadline Extended (${safeYear})`,
+        summary: `${safeHod} has extended the voting closing date for Annual Alumni Awards (${safeYear}). If you have not voted yet, submit your confidential ballot before the revised closing date.`,
+        subject: `Annual Awards (${academicYear}): Voting Deadline Extended`,
+        ctaLabel: "Cast Your Award Vote",
+      },
+      VOTING_CLOSED: {
+        badge: "Voting Window Closed",
+        heading: `Voting Round Closed (${safeYear})`,
+        summary: `${safeHod} has closed the staff voting window for ${safeYear}. Ballots are sealed while the HOD prepares the official winner announcement.`,
+        subject: `Annual Awards (${academicYear}): Voting Round Closed`,
+        ctaLabel: "View Awards Governance",
+      },
+      WINNER_ANNOUNCED: {
+        badge: "Official Result Announced",
+        heading: `${safeWinner} Named Alumni Contributor of the Year (${safeYear})`,
+        summary: `${safeHod} has announced the official Annual Alumni Contributor of the Year (${safeYear}) winner: <strong>${safeWinner}</strong> (${safeWinnerCell}). Check the Leaderboard to view the winner spotlight and final tally.`,
+        subject: `Annual Awards (${academicYear}): ${winnerName || "Winner"} Announced — Check Leaderboard`,
+        ctaLabel: "Check Leaderboard",
+      },
+    };
+
+    const meta = metaByEvent[eventType];
+    const customNoteBlock = customMessage?.trim()
+      ? `<div style="background-color: #EEF2FF; border-left: 3px solid #5D5FEF; padding: 12px 14px; border-radius: 6px; margin: 16px 0; color: #312E81; font-size: 13px; line-height: 1.5;">
+           <strong>Note from HOD:</strong><br />${escapeHtml(customMessage.trim())}
+         </div>`
+      : "";
+
+    const windowPeriod = eventType.startsWith("VOTING") ? "Voting" : "Nomination";
+    const scheduleRows = [
+      `<p style="margin: 6px 0;"><strong>Academic Year:</strong> ${safeYear}</p>`,
+      startLabel
+        ? `<p style="margin: 6px 0;"><strong>${windowPeriod} Start Date:</strong> ${startLabel}</p>`
+        : "",
+      endLabel
+        ? `<p style="margin: 6px 0;"><strong>${windowPeriod} Closing Date:</strong> ${endLabel}</p>`
+        : "",
+      eventType === "WINNER_ANNOUNCED"
+        ? `<p style="margin: 6px 0;"><strong>Winning Alumnus:</strong> ${safeWinner} (${safeWinnerCell})</p>`
+        : `<p style="margin: 6px 0;"><strong>Role / Cell:</strong> ${safeCell}</p>`,
+    ]
+      .filter(Boolean)
+      .join("");
+
+    const htmlContent = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #E2E8F0; border-radius: 12px; background: #ffffff;">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <h2 style="color: #161D2C; margin: 0; font-size: 24px;">MES IMCC AlmaLink</h2>
+          <p style="color: #5D5FEF; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 6px;">${meta.badge}</p>
+        </div>
+
+        <h3 style="color: #1E293B; font-size: 18px; margin-bottom: 8px;">${meta.heading}</h3>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">Hello ${safeName},</p>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">${meta.summary}</p>
+
+        ${customNoteBlock}
+
+        <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; margin: 20px 0; font-size: 13px; color: #334155; line-height: 1.5;">
+          ${scheduleRows}
+        </div>
+
+        <div style="text-align: center; margin: 28px 0;">
+          <a href="${escapeHtml(portalLink)}" style="background-color: #5D5FEF; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block;">
+            ${meta.ctaLabel}
+          </a>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />
+        <p style="color: #94A3B8; font-size: 11px; text-align: center; margin: 0;">
+          MES Institute of Management & Career Courses, Pune · Since 1983
+        </p>
+      </div>
+    `;
+
+    return this.sendEmail({
+      toEmail,
+      toName,
+      subject: meta.subject,
       htmlContent,
     });
   }
