@@ -10,7 +10,18 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { requireRole } from "../middleware/rbac.middleware.js";
 import { validateBody } from "../middleware/validate.middleware.js";
-import { createAwardNominationSchema, castAwardVoteSchema, Role } from "@almalink/shared";
+import {
+  announceAwardResultSchema,
+  castAwardVoteSchema,
+  closeNominationWindowSchema,
+  closeVotingWindowSchema,
+  createAwardNominationSchema,
+  extendNominationWindowSchema,
+  extendVotingWindowSchema,
+  openNominationWindowSchema,
+  openVotingWindowSchema,
+  Role,
+} from "@almalink/shared";
 import * as AwardsController from "../controllers/awards.controller.js";
 
 const router = Router();
@@ -25,6 +36,62 @@ router.get(
   AwardsController.getLeaderboard
 );
 
+// ─── Award Cycle Governance (Nomination & Voting Windows + Result) ───────
+router.get(
+  "/cycle",
+  requireRole(Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  AwardsController.getAwardCycle
+);
+
+router.post(
+  "/cycle/open",
+  requireRole(Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  validateBody(openNominationWindowSchema),
+  AwardsController.openNominationWindow
+);
+
+router.patch(
+  "/cycle/extend",
+  requireRole(Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  validateBody(extendNominationWindowSchema),
+  AwardsController.extendNominationWindow
+);
+
+router.post(
+  "/cycle/close-nomination",
+  requireRole(Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  validateBody(closeNominationWindowSchema),
+  AwardsController.closeNominationWindow
+);
+
+router.post(
+  "/cycle/open-voting",
+  requireRole(Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  validateBody(openVotingWindowSchema),
+  AwardsController.openVotingWindow
+);
+
+router.patch(
+  "/cycle/extend-voting",
+  requireRole(Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  validateBody(extendVotingWindowSchema),
+  AwardsController.extendVotingWindow
+);
+
+router.post(
+  "/cycle/close-voting",
+  requireRole(Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  validateBody(closeVotingWindowSchema),
+  AwardsController.closeVotingWindow
+);
+
+router.post(
+  "/cycle/announce-result",
+  requireRole(Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  validateBody(announceAwardResultSchema),
+  AwardsController.announceResult
+);
+
 // ─── Award Nominations ──────────────────────────────────────────────────
 router.get(
   "/nominations",
@@ -34,7 +101,7 @@ router.get(
 
 router.post(
   "/nominations",
-  requireRole(Role.CELL_COORDINATOR, Role.COLLEGE_ADMIN, Role.SUPER_ADMIN),
+  requireRole(Role.CELL_COORDINATOR),
   validateBody(createAwardNominationSchema),
   AwardsController.createNomination
 );
