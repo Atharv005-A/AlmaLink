@@ -50,6 +50,7 @@ model User {
   verifiedParticipations  Participation[]    @relation("ParticipationVerifier")
   verifiedAlumni          AlumniProfile[]    @relation("AlumniVerifier")
   updatedScoringPolicies  ScoringPolicy[]    @relation("PolicyUpdater")
+  awardCycles             AwardCycle[]       @relation("AwardCycleManager")
   awardNominations        AwardNomination[]  @relation("AwardNominator")
   awardVotes              AwardVote[]        @relation("AwardVoter")
   auditLogs               AuditLog[]         @relation("AuditActor")
@@ -249,6 +250,26 @@ model ScoringPolicy {
 // ==========================================
 // 8. ANNUAL RECOGNITION & AWARDS
 // ==========================================
+
+model AwardCycle {
+  cycleId           Int       @id @default(autoincrement()) @map("cycle_id")
+  academicYear      String    @unique @map("academic_year") @db.VarChar(20)
+  nominationStartAt DateTime  @map("nomination_start_at")
+  nominationEndAt   DateTime  @map("nomination_end_at")
+  nominationClosedAt DateTime? @map("nomination_closed_at")
+  votingStartAt     DateTime? @map("voting_start_at")
+  votingEndAt       DateTime? @map("voting_end_at")
+  votingClosedAt    DateTime? @map("voting_closed_at")
+  resultAnnouncedAt DateTime? @map("result_announced_at")
+  status            String    @default("NOMINATION_OPEN") @db.VarChar(30) // NOMINATION_OPEN, VOTING_OPEN, COMPLETED
+  openedById        Int       @map("opened_by")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  openedBy User @relation("AwardCycleManager", fields: [openedById], references: [userId])
+
+  @@map("award_cycles")
+}
 
 model AwardNomination {
   nominationId   Int      @id @default(autoincrement()) @map("nomination_id")

@@ -68,6 +68,67 @@ export const updateScoringPolicySchema = z.object({
   description: z.string().max(500).trim().optional(),
 });
 
+const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
+const academicYearField = z
+  .string()
+  .regex(/^\d{4}-\d{2}$/, "Academic year must be formatted as YYYY-YY (e.g. 2026-27)");
+
+export const openNominationWindowSchema = z
+  .object({
+    academicYear: academicYearField,
+    nominationStartAt: z.string().regex(isoDateRegex, "Start date must be YYYY-MM-DD"),
+    nominationEndAt: z.string().regex(isoDateRegex, "End date must be YYYY-MM-DD"),
+    message: z.string().max(1000).trim().optional(),
+  })
+  .refine((data) => data.nominationEndAt >= data.nominationStartAt, {
+    message: "Nomination end date must be on or after the start date.",
+    path: ["nominationEndAt"],
+  });
+
+export const extendNominationWindowSchema = z.object({
+  academicYear: academicYearField,
+  nominationEndAt: z.string().regex(isoDateRegex, "New end date must be YYYY-MM-DD"),
+  message: z.string().max(1000).trim().optional(),
+});
+
+export const closeNominationWindowSchema = z.object({
+  academicYear: academicYearField,
+  message: z.string().max(1000).trim().optional(),
+});
+
+export const openVotingWindowSchema = z
+  .object({
+    academicYear: academicYearField,
+    votingStartAt: z.string().regex(isoDateRegex, "Voting start date must be YYYY-MM-DD"),
+    votingEndAt: z.string().regex(isoDateRegex, "Voting end date must be YYYY-MM-DD"),
+    shortlistNominationIds: z
+      .array(z.number().int().positive())
+      .max(5, "Shortlist cannot exceed 5 nominees.")
+      .optional(),
+    message: z.string().max(1000).trim().optional(),
+  })
+  .refine((data) => data.votingEndAt >= data.votingStartAt, {
+    message: "Voting end date must be on or after the voting start date.",
+    path: ["votingEndAt"],
+  });
+
+export const extendVotingWindowSchema = z.object({
+  academicYear: academicYearField,
+  votingEndAt: z.string().regex(isoDateRegex, "New voting end date must be YYYY-MM-DD"),
+  message: z.string().max(1000).trim().optional(),
+});
+
+export const closeVotingWindowSchema = z.object({
+  academicYear: academicYearField,
+  message: z.string().max(1000).trim().optional(),
+});
+
+export const announceAwardResultSchema = z.object({
+  academicYear: academicYearField,
+  winnerNominationId: z.number().int().positive().optional(),
+  message: z.string().max(1000).trim().optional(),
+});
+
 export type CreateActivityInput = z.infer<typeof createActivitySchema>;
 export type BulkDispatchInvitationsInput = z.infer<typeof bulkDispatchInvitationsSchema>;
 export type RsvpInvitationInput = z.infer<typeof rsvpInvitationSchema>;
@@ -75,3 +136,10 @@ export type RecordParticipationInput = z.infer<typeof recordParticipationSchema>
 export type CreateAwardNominationInput = z.infer<typeof createAwardNominationSchema>;
 export type CastAwardVoteInput = z.infer<typeof castAwardVoteSchema>;
 export type UpdateScoringPolicyInput = z.infer<typeof updateScoringPolicySchema>;
+export type OpenNominationWindowInput = z.infer<typeof openNominationWindowSchema>;
+export type ExtendNominationWindowInput = z.infer<typeof extendNominationWindowSchema>;
+export type CloseNominationWindowInput = z.infer<typeof closeNominationWindowSchema>;
+export type OpenVotingWindowInput = z.infer<typeof openVotingWindowSchema>;
+export type ExtendVotingWindowInput = z.infer<typeof extendVotingWindowSchema>;
+export type CloseVotingWindowInput = z.infer<typeof closeVotingWindowSchema>;
+export type AnnounceAwardResultInput = z.infer<typeof announceAwardResultSchema>;
