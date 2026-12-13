@@ -31,8 +31,9 @@ import {
 
 import { useActivity } from "@/api/activities.api";
 import { useMatchmaking, useDispatchInvitations } from "@/api/invitations.api";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ActivityMatchScore } from "@almalink/shared";
-import { cn } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
 
 // Format date helper
 function formatDate(isoString: string): string {
@@ -62,6 +63,7 @@ export const FindAndInvitePage: React.FC = () => {
   const [minMatchFilter, setMinMatchFilter] = useState<number>(0);
   const [selectedAlumniIds, setSelectedAlumniIds] = useState<number[]>([]);
   const [isDispatchModalOpen, setIsDispatchModalOpen] = useState(false);
+  const [dispatchError, setDispatchError] = useState<string | null>(null);
 
   // Dispatch form fields
   const [expectedRole, setExpectedRole] = useState("Keynote Speaker & Industry Mentor");
@@ -117,6 +119,7 @@ export const FindAndInvitePage: React.FC = () => {
   // ── Dispatch submit handler ──
   const handleDispatch = () => {
     if (selectedAlumniIds.length === 0) return;
+    setDispatchError(null);
 
     dispatchInvites(
       {
@@ -132,6 +135,9 @@ export const FindAndInvitePage: React.FC = () => {
         onSuccess: () => {
           setIsDispatchModalOpen(false);
           navigate(`/coordinator/activities/${activityId}/invitations`);
+        },
+        onError: (err) => {
+          setDispatchError(getErrorMessage(err, "Failed to dispatch invitations."));
         },
       }
     );
@@ -286,11 +292,33 @@ export const FindAndInvitePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Loading */}
+            {/* Loading Skeleton */}
             {isLoading && (
-              <div className="py-20 flex flex-col items-center justify-center text-slate-400">
-                <Loader2 className="h-8 w-8 animate-spin text-brand-iris mb-2" />
-                <span className="text-sm font-medium">Computing intelligent tag matches…</span>
+              <div
+                aria-busy="true"
+                aria-label="Computing intelligent tag matches"
+                className="grid grid-cols-1 md:grid-cols-2 gap-4"
+              >
+                {Array.from({ length: 4 }, (_, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-2 flex-1">
+                        <Skeleton className="h-4 w-44 max-w-full" />
+                        <Skeleton className="h-3 w-56 max-w-full" />
+                        <Skeleton className="h-3 w-36" />
+                      </div>
+                      <Skeleton rounded="full" className="h-6 w-24 shrink-0" />
+                    </div>
+                    <div className="flex gap-2">
+                      <Skeleton rounded="full" className="h-5 w-16" />
+                      <Skeleton rounded="full" className="h-5 w-20" />
+                      <Skeleton rounded="full" className="h-5 w-14" />
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -554,6 +582,15 @@ export const FindAndInvitePage: React.FC = () => {
                       <span>Send Automated WhatsApp Alert</span>
                     </label>
                   </div>
+
+                  {dispatchError && (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700"
+                    >
+                      {dispatchError}
+                    </div>
+                  )}
                 </div>
 
                 {/* Modal Actions */}
