@@ -1,11 +1,13 @@
 import { Request, Response } from "express";
 import { prisma } from "../config/prisma.js";
-import { AuthService } from "../services/auth.service.js";
+import { AuthService, AUTH_COOKIE_NAME } from "../services/auth.service.js";
 import { EmailService } from "../services/email.service.js";
 import { NotificationService } from "../services/notification.service.js";
+import { validateResubmissionEligibility } from "../utils/alumni-resubmission.js";
 import {
   LoginInput,
   AlumniRegisterInput,
+  AlumniResubmitInput,
   ForgotPasswordInput,
   ResetPasswordInput,
   StaffOnboardingInput,
@@ -135,6 +137,18 @@ export class AuthController {
       });
 
       const referenceId = `AL-${String(profile.alumniId).padStart(4, "0")}`;
+
+      // Issue browser-session cookie so the alumnus can resubmit if changes are requested right away
+      const sessionToken = AuthService.generateToken(
+        {
+          userId: user.userId,
+          email: user.email,
+          role: Role.ALUMNI,
+          cellId: null,
+        },
+        "1d"
+      );
+      AuthService.setAuthCookie(res, sessionToken, null);
 
       // 6. Send acknowledgment email asynchronously
       EmailService.sendAlumniRegistrationReceivedEmail(
@@ -728,6 +742,22 @@ export class AuthController {
         return;
       }
 
+      // Include editable contact/enrollment fields only if the request carries a matching session
+      let isSelf = false;
+      const cookieToken = req.cookies?.[AUTH_COOKIE_NAME];
+      const bearerToken = req.headers.authorization?.startsWith("Bearer ")
+        ? req.headers.authorization.split(" ")[1]
+        : undefined;
+      const rawToken = cookieToken || bearerToken;
+      if (rawToken) {
+        try {
+          const decoded = AuthService.verifyToken(rawToken);
+          isSelf = decoded?.userId === profile.userId;
+        } catch {
+          isSelf = false;
+        }
+      }
+
       res.status(200).json({
         status: "success",
         data: {
@@ -736,6 +766,13 @@ export class AuthController {
           email: profile.user.email,
           program: profile.program,
           graduationYear: profile.graduationYear,
+          ...(isSelf
+            ? {
+                phone: profile.user.phone,
+                enrollmentNo: profile.enrollmentNo,
+              }
+            : {}),
+          submittedAt: profile.createdAt.toISOString(),
           verificationStatus: profile.verificationStatus,
           verificationNote: profile.verificationNote || null,
           isVerified: profile.verificationStatus === "VERIFIED",
@@ -744,6 +781,136 @@ export class AuthController {
     } catch (err: any) {
       console.error("[REGISTRATION STATUS CHECK ERROR]:", err);
       res.status(500).json({ status: "error", message: "Failed to check status" });
+    }
+  }
+
+  /**
+   * PATCH /api/auth/registration-resubmit
+   * Allows an alumnus whose verification status is CHANGES_REQUESTED to update and resubmit details.
+   */
+  static async resubmitRegistration(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ status: "fail", message: "Authentication required." });
+        return;
+      }
+
+      const { fullName, phone, program, graduationYear, enrollmentNo, note }: AlumniResubmitInput =
+        req.body;
+
+      const userRecord = await prisma.user.findUnique({
+        where: { userId: req.user.userId },
+        include: {
+          role: true,
+          alumniProfile: true,
+        },
+      });
+
+      const existingProfile = userRecord?.alumniProfile ?? null;
+
+      let hasEnrollmentConflict = false;
+      if (existingProfile) {
+        const conflict = await prisma.alumniProfile.findFirst({
+          where: {
+            enrollmentNo,
+            NOT: { alumniId: existingProfile.alumniId },
+          },
+          select: { alumniId: true },
+        });
+        hasEnrollmentConflict = Boolean(conflict);
+      }
+
+      const guard = validateResubmissionEligibility(
+        userRecord && existingProfile
+          ? {
+              roleName: userRecord.role.name,
+              verificationStatus: existingProfile.verificationStatus,
+              hasEnrollmentConflict,
+            }
+          : null
+      );
+
+      if (!guard.ok) {
+        res.status(guard.statusCode).json({ status: "fail", message: guard.message });
+        return;
+      }
+
+      const clientIp =
+        (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || "127.0.0.1";
+      const resubmittedNote = note?.trim() ? `Alumnus resubmitted: ${note.trim()}` : null;
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const updatedUser = await tx.user.update({
+          where: { userId: userRecord!.userId },
+          data: {
+            fullName,
+            phone,
+          },
+        });
+
+        const updatedProfile = await tx.alumniProfile.update({
+          where: { alumniId: existingProfile!.alumniId },
+          data: {
+            program,
+            graduationYear,
+            enrollmentNo,
+            verificationStatus: "PENDING",
+            verificationNote: resubmittedNote,
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            userId: userRecord!.userId,
+            action: AuditAction.PROFILE_UPDATED,
+            entityType: "AlumniProfile",
+            entityId: existingProfile!.alumniId,
+            details: JSON.stringify({
+              event: "REGISTRATION_RESUBMITTED",
+              program,
+              graduationYear,
+              enrollmentNo,
+              note: note?.trim() || null,
+            }),
+            ipAddress: clientIp.slice(0, 45),
+          },
+        });
+
+        await NotificationService.notifyAdmins(
+          {
+            title: "Registration Changes Resubmitted",
+            message: `${fullName} (${program} '${String(graduationYear).slice(-2)}) updated registration details and resubmitted for review.`,
+            type: "INFO",
+            link: `/admin/verifications/${existingProfile!.alumniId}`,
+          },
+          tx
+        );
+
+        return { updatedUser, updatedProfile };
+      });
+
+      res.status(200).json({
+        status: "success",
+        message: "Registration details updated and resubmitted for verification.",
+        data: {
+          referenceId: `AL-${String(updated.updatedProfile.alumniId).padStart(4, "0")}`,
+          fullName: updated.updatedUser.fullName,
+          email: updated.updatedUser.email,
+          phone: updated.updatedUser.phone,
+          program: updated.updatedProfile.program,
+          graduationYear: updated.updatedProfile.graduationYear,
+          enrollmentNo: updated.updatedProfile.enrollmentNo,
+          submittedAt: updated.updatedProfile.createdAt.toISOString(),
+          verificationStatus: updated.updatedProfile.verificationStatus,
+          verificationNote: updated.updatedProfile.verificationNote || null,
+        },
+      });
+    } catch (err: unknown) {
+      console.error("[AUTH RESUBMIT REGISTRATION ERROR]:", err);
+      res.status(500).json({
+        status: "error",
+        message: "Failed to resubmit registration details. Please try again.",
+      });
     }
   }
 }

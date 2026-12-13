@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { VerificationStatus } from "../shared/src/enums/verification-status.enum.js";
 import { UserStatus } from "../shared/src/enums/user-status.enum.js";
+import { Role } from "../shared/src/enums/roles.enum.js";
+import { alumniResubmitSchema } from "../shared/src/schemas/auth.schema.js";
+import { validateResubmissionEligibility } from "../server/src/utils/alumni-resubmission.js";
 
 function formatReferenceId(id: number): string {
   return `AL-${String(id).padStart(4, "0")}`;
@@ -58,6 +61,84 @@ describe("Verification Queue & Identity Formats (Module 2)", () => {
       expect(getInitials("Prithvi")).toBe("PR");
       expect(getInitials("")).toBe("AL");
       expect(getInitials(undefined)).toBe("AL");
+    });
+  });
+
+  describe("Changes Requested Resubmission Schema & Guard", () => {
+    it("validates resubmitted alumni details and normalizes enrollment number", () => {
+      const valid = alumniResubmitSchema.safeParse({
+        fullName: "Prithviraj Patil",
+        phone: "9876543210",
+        program: "MCA",
+        graduationYear: 2023,
+        enrollmentNo: " imcc2023mca014 ",
+        note: "Updated my graduation year to 2023.",
+      });
+      expect(valid.success).toBe(true);
+      if (valid.success) {
+        expect(valid.data.enrollmentNo).toBe("IMCC2023MCA014");
+      }
+
+      const invalid = alumniResubmitSchema.safeParse({
+        fullName: "P",
+        phone: "12345",
+        program: "MCA",
+        graduationYear: 2099,
+        enrollmentNo: "12",
+      });
+      expect(invalid.success).toBe(false);
+    });
+
+    it("enforces role, CHANGES_REQUESTED status, and enrollment uniqueness before resubmission", () => {
+      expect(validateResubmissionEligibility(null)).toEqual({
+        ok: false,
+        statusCode: 404,
+        message: "Alumni registration record not found.",
+      });
+
+      expect(
+        validateResubmissionEligibility({
+          roleName: Role.COLLEGE_ADMIN,
+          verificationStatus: "CHANGES_REQUESTED",
+          hasEnrollmentConflict: false,
+        })
+      ).toEqual({
+        ok: false,
+        statusCode: 403,
+        message: "Only alumni accounts may resubmit a registration application.",
+      });
+
+      expect(
+        validateResubmissionEligibility({
+          roleName: Role.ALUMNI,
+          verificationStatus: "PENDING",
+          hasEnrollmentConflict: false,
+        })
+      ).toEqual({
+        ok: false,
+        statusCode: 400,
+        message: "Only registrations marked for requested changes can be updated and resubmitted.",
+      });
+
+      expect(
+        validateResubmissionEligibility({
+          roleName: Role.ALUMNI,
+          verificationStatus: "CHANGES_REQUESTED",
+          hasEnrollmentConflict: true,
+        })
+      ).toEqual({
+        ok: false,
+        statusCode: 409,
+        message: "Another alumni registration already uses this enrollment number.",
+      });
+
+      expect(
+        validateResubmissionEligibility({
+          roleName: Role.ALUMNI,
+          verificationStatus: "CHANGES_REQUESTED",
+          hasEnrollmentConflict: false,
+        })
+      ).toEqual({ ok: true });
     });
   });
 });
