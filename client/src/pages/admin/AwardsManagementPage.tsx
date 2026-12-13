@@ -17,6 +17,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import {
   useAwardCycle,
   useOpenNominationWindow,
@@ -558,9 +559,12 @@ export const AwardsManagementPage: React.FC = () => {
                 </div>
 
                 {loadingNominations ? (
-                  <div className="p-12 text-center text-slate-500 text-sm">
-                    Loading nominations...
-                  </div>
+                  <TableSkeleton
+                    rows={4}
+                    columns={4}
+                    showAvatar={false}
+                    label="Loading nominations"
+                  />
                 ) : nominations.length === 0 ? (
                   <div className="p-12 text-center">
                     <Award className="w-12 h-12 text-slate-300 mx-auto mb-3" />
