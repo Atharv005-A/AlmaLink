@@ -170,7 +170,7 @@ export const RegisterPage: React.FC = () => {
                   </label>
                   <Input
                     type="text"
-                    placeholder="Kavya Shah"
+                    placeholder="Enter your full name"
                     error={!!errors.fullName}
                     {...register("fullName")}
                     autoComplete="name"
@@ -187,7 +187,7 @@ export const RegisterPage: React.FC = () => {
                   </label>
                   <Input
                     type="tel"
-                    placeholder="9876543210"
+                    placeholder="Enter your mobile number"
                     error={!!errors.phone}
                     {...register("phone")}
                     autoComplete="tel"
@@ -209,7 +209,7 @@ export const RegisterPage: React.FC = () => {
                 </label>
                 <Input
                   type="email"
-                  placeholder="kavya.shah@gmail.com"
+                  placeholder="Enter your email address"
                   error={!!errors.email}
                   {...register("email")}
                   autoComplete="email"
@@ -294,7 +294,7 @@ export const RegisterPage: React.FC = () => {
                 </label>
                 <Input
                   type="text"
-                  placeholder="MES/MCA/2019/042"
+                  placeholder="Enter your enrollment number"
                   error={!!errors.enrollmentNo}
                   {...register("enrollmentNo")}
                   onChange={(e) => {

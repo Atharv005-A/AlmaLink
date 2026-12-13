@@ -13,7 +13,7 @@ import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
-import { useLeaderboard, LeaderboardEntryDTO } from "@/api/awards.api";
+import { useLeaderboard, useAwardWinner, LeaderboardEntryDTO } from "@/api/awards.api";
 import { useCells } from "@/api/staff-cells.api";
 import { getStoredUser } from "@/lib/auth-storage";
 import { getCurrentAcademicYear, getRecentAcademicYears } from "@/lib/utils";
@@ -61,6 +61,7 @@ export const LeaderboardPage: React.FC = () => {
     cellId: cellIdParam,
     batch: batchParam,
   });
+  const { data: announcedWinner } = useAwardWinner(academicYear);
 
   // Dynamic batch list combining recent graduation years + any batches present in leaderboard
   const availableBatches = useMemo(() => {
@@ -139,6 +140,52 @@ export const LeaderboardPage: React.FC = () => {
               </Link>
             </div>
           </div>
+
+          {/* Official Announced Annual Award Winner Spotlight */}
+          {announcedWinner && (
+            <div className="bg-gradient-to-r from-amber-50 via-white to-indigo-50 rounded-2xl border-2 border-amber-300/80 p-5 sm:p-6 shadow-sm">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <Trophy className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase tracking-wide">
+                        Annual Alumni Contributor of the Year · AY {academicYear}
+                      </span>
+                      {announcedWinner.voteCount !== null &&
+                        announcedWinner.voteCount !== undefined && (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            {announcedWinner.voteCount} Official Votes
+                          </span>
+                        )}
+                    </div>
+                    <h2 className="text-lg sm:text-xl font-bold text-slate-900">
+                      {announcedWinner.alumniName}{" "}
+                      <span className="text-sm font-medium text-slate-500">
+                        ({announcedWinner.program} &apos;
+                        {String(announcedWinner.graduationYear ?? "").slice(-2)} •{" "}
+                        {announcedWinner.cellName})
+                      </span>
+                    </h2>
+                    <p className="text-xs text-slate-600 italic max-w-3xl">
+                      &ldquo;{announcedWinner.justification}&rdquo;
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  to={isCoordinator ? "/coordinator/awards" : "/admin/awards"}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-xs shrink-0 self-start lg:self-center transition-colors"
+                >
+                  <Award className="w-4 h-4" />
+                  <span>View Winner Certificate</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+          )}
 
           {/* Metric KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -348,8 +395,15 @@ export const LeaderboardPage: React.FC = () => {
 
                           {/* Alumnus Name & Email */}
                           <td className="py-3 px-4">
-                            <div className="font-semibold text-slate-900 text-sm">
-                              {entry.alumniName}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-slate-900 text-sm">
+                                {entry.alumniName}
+                              </span>
+                              {announcedWinner?.alumniId === entry.alumniId && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                  🏆 Award Winner
+                                </span>
+                              )}
                             </div>
                             <div className="text-slate-400 text-xs">{entry.email}</div>
                           </td>
