@@ -40,6 +40,13 @@ export const ACTIVITY_CATEGORIES = [
  * Used to populate the "Category" dropdown in the Create Activity form.
  */
 export async function getActivityCategories() {
+  const count = await prisma.activityCategory.count();
+  if (count === 0) {
+    await prisma.activityCategory.createMany({
+      data: ACTIVITY_CATEGORIES,
+      skipDuplicates: true,
+    });
+  }
   return prisma.activityCategory.findMany({
     orderBy: { name: "asc" },
   });
