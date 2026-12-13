@@ -5,6 +5,7 @@ import { validateBody } from "../middleware/validate.middleware.js";
 import {
   loginSchema,
   alumniRegisterSchema,
+  alumniResubmitSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   staffOnboardingSchema,
@@ -27,6 +28,12 @@ router.get("/invitation/:token", AuthController.verifyInvitation);
 
 // Protected Routes (Session Required)
 router.get("/me", requireAuth, AuthController.getCurrentUser);
+router.patch(
+  "/registration-resubmit",
+  requireAuth,
+  validateBody(alumniResubmitSchema),
+  AuthController.resubmitRegistration
+);
 router.post("/logout", requireAuth, AuthController.logout);
 
 export default router;

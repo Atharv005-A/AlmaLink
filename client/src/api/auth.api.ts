@@ -3,11 +3,26 @@ import { clearAuthSession, getStoredUser } from "@/lib/auth-storage";
 import {
   LoginInput,
   AlumniRegisterInput,
+  AlumniResubmitInput,
   ForgotPasswordInput,
   ResetPasswordInput,
   StaffOnboardingInput,
   UserSession,
 } from "@almalink/shared";
+
+export interface RegistrationStatusData {
+  referenceId: string;
+  fullName: string;
+  email: string;
+  phone?: string | null;
+  program: string;
+  graduationYear: number;
+  enrollmentNo?: string;
+  submittedAt?: string;
+  verificationStatus: string;
+  verificationNote?: string | null;
+  isVerified: boolean;
+}
 
 interface AuthResponse {
   status: string;
@@ -48,29 +63,20 @@ export const authApi = {
   checkRegistrationStatus: async (params: {
     referenceId?: string;
     email?: string;
-  }): Promise<{
-    referenceId: string;
-    fullName: string;
-    email: string;
-    program: string;
-    graduationYear: number;
-    verificationStatus: string;
-    verificationNote?: string | null;
-    isVerified: boolean;
-  }> => {
+  }): Promise<RegistrationStatusData> => {
     const res = await apiClient.get<{
       status: string;
-      data: {
-        referenceId: string;
-        fullName: string;
-        email: string;
-        program: string;
-        graduationYear: number;
-        verificationStatus: string;
-        verificationNote?: string | null;
-        isVerified: boolean;
-      };
+      data: RegistrationStatusData;
     }>("/auth/registration-status", { params });
+    return res.data.data;
+  },
+
+  resubmitRegistration: async (data: AlumniResubmitInput): Promise<RegistrationStatusData> => {
+    const res = await apiClient.patch<{
+      status: string;
+      message: string;
+      data: RegistrationStatusData;
+    }>("/auth/registration-resubmit", data);
     return res.data.data;
   },
 

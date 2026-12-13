@@ -1,8 +1,13 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { alumniResubmitSchema, type AlumniResubmitInput } from "@almalink/shared";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { authApi } from "@/api/auth.api";
 import { getStoredUser, updateStoredUser } from "@/lib/auth-storage";
+import { getErrorMessage } from "@/lib/utils";
 import {
   CheckCircle2,
   ArrowLeft,
@@ -10,6 +15,8 @@ import {
   RefreshCw,
   AlertCircle,
   Sparkles,
+  Pencil,
+  Send,
 } from "lucide-react";
 
 interface PendingLocationState {
@@ -24,39 +31,68 @@ interface PendingLocationState {
 export const RegistrationPendingPage: React.FC = () => {
   const location = useLocation();
   const state = (location.state as PendingLocationState) || {};
+  const currentYear = new Date().getFullYear();
+  const graduationYears = Array.from({ length: currentYear - 1985 + 1 }, (_, i) => currentYear - i);
 
   // Try to retrieve user details from route state, or active storage fallback
-  const storedUser = getStoredUser<{ fullName?: string; email?: string }>() || {};
+  const storedUser =
+    getStoredUser<{
+      fullName?: string;
+      email?: string;
+      phone?: string | null;
+      program?: string | null;
+      graduationYear?: number | null;
+    }>() || {};
 
-  const fullName = state.fullName || storedUser.fullName || "Alumnus";
-  const firstName = fullName.trim().split(" ")[0] || "Alumnus";
+  const [displayFullName, setDisplayFullName] = useState<string>(
+    state.fullName || storedUser.fullName || "Alumnus"
+  );
+  const firstName = displayFullName.trim().split(" ")[0] || "Alumnus";
   const email = state.email || storedUser.email || "";
   const [referenceId, setReferenceId] = useState<string>(state.referenceId || "");
+  const [submittedAtIso, setSubmittedAtIso] = useState<string | null>(state.submittedAt || null);
 
   // Verification status state: defaults to PENDING
   const [verificationStatus, setVerificationStatus] = useState<string>("PENDING");
   const [verificationNote, setVerificationNote] = useState<string | null>(null);
   const [isChecking, setIsChecking] = useState<boolean>(false);
 
-  // Format submission timestamp
-  const submissionDate = state.submittedAt
-    ? new Date(state.submittedAt).toLocaleDateString("en-IN", {
+  // Self-service Edit & Resubmit states when verificationStatus === "CHANGES_REQUESTED"
+  const [showResubmitForm, setShowResubmitForm] = useState(false);
+  const [resubmitError, setResubmitError] = useState<string | null>(null);
+  const [resubmitSuccess, setResubmitSuccess] = useState<string | null>(null);
+  const [isResubmitting, setIsResubmitting] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<AlumniResubmitInput>({
+    resolver: zodResolver(alumniResubmitSchema),
+    defaultValues: {
+      fullName: state.fullName || storedUser.fullName || "",
+      phone: storedUser.phone || "",
+      program: state.program || storedUser.program || "MCA",
+      graduationYear: state.graduationYear || storedUser.graduationYear || currentYear - 2,
+      enrollmentNo: "",
+      note: "",
+    },
+  });
+
+  // Format submission timestamp cleanly
+  const submissionDate = submittedAtIso
+    ? new Date(submittedAtIso).toLocaleDateString("en-IN", {
         day: "numeric",
         month: "short",
         year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
       })
-    : new Date().toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+    : null;
 
   // Real-time status polling
-  const checkStatus = async () => {
+  const checkStatus = useCallback(async () => {
     if (!email && !referenceId) return;
     setIsChecking(true);
     try {
@@ -67,15 +103,33 @@ export const RegistrationPendingPage: React.FC = () => {
 
       if (res && res.verificationStatus) {
         setVerificationStatus(res.verificationStatus);
+        setDisplayFullName((prev) => res.fullName || prev);
         if (res.referenceId) {
           setReferenceId(res.referenceId);
         }
-        if (res.verificationNote) {
-          setVerificationNote(res.verificationNote);
+        if (res.submittedAt) {
+          setSubmittedAtIso(res.submittedAt);
         }
+        setVerificationNote(res.verificationNote || null);
+
+        if (!showResubmitForm) {
+          reset({
+            fullName: res.fullName || "",
+            phone: res.phone || storedUser.phone || "",
+            program: res.program || "MCA",
+            graduationYear: res.graduationYear || currentYear - 2,
+            enrollmentNo: res.enrollmentNo || "",
+            note: "",
+          });
+        }
+
         updateStoredUser((parsed) =>
           parsed.email?.toLowerCase() === res.email?.toLowerCase()
-            ? { ...parsed, alumniVerificationStatus: res.verificationStatus }
+            ? {
+                ...parsed,
+                fullName: res.fullName || parsed.fullName,
+                alumniVerificationStatus: res.verificationStatus,
+              }
             : parsed
         );
       }
@@ -84,14 +138,51 @@ export const RegistrationPendingPage: React.FC = () => {
     } finally {
       setIsChecking(false);
     }
-  };
+  }, [email, referenceId, showResubmitForm]);
 
   useEffect(() => {
     checkStatus();
-    // Poll every 4 seconds so that admin approvals in another tab reflect in real time
+    // Poll every 4 seconds unless the user is actively editing the resubmission form
+    if (showResubmitForm) return;
     const interval = setInterval(checkStatus, 4000);
     return () => clearInterval(interval);
-  }, [email, referenceId]);
+  }, [checkStatus, showResubmitForm]);
+
+  const handleResubmit = async (data: AlumniResubmitInput) => {
+    setIsResubmitting(true);
+    setResubmitError(null);
+    setResubmitSuccess(null);
+    try {
+      const updated = await authApi.resubmitRegistration(data);
+      setVerificationStatus(updated.verificationStatus);
+      setVerificationNote(updated.verificationNote || null);
+      setDisplayFullName(updated.fullName);
+      if (updated.referenceId) setReferenceId(updated.referenceId);
+      if (updated.submittedAt) setSubmittedAtIso(updated.submittedAt);
+      updateStoredUser((parsed) => ({
+        ...parsed,
+        fullName: updated.fullName,
+        phone: updated.phone ?? parsed.phone,
+        program: updated.program,
+        graduationYear: updated.graduationYear,
+        alumniVerificationStatus: updated.verificationStatus,
+      }));
+      setShowResubmitForm(false);
+      setResubmitSuccess(
+        "Your updated details have been resubmitted and returned to the verification queue."
+      );
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, "Failed to resubmit registration details.");
+      const apiErr = err as Error & { status?: number };
+      setResubmitError(
+        apiErr.status === 401
+          ? "Your verification session is missing or expired. Sign in at the login page with your email and password, then submit your updates."
+          : msg
+      );
+    } finally {
+      setIsResubmitting(false);
+    }
+  };
 
   const isVerified = verificationStatus === "VERIFIED";
 
@@ -179,7 +270,12 @@ export const RegistrationPendingPage: React.FC = () => {
                   Account created successfully
                 </p>
                 <p className="text-xs text-emerald-800/90 font-medium mt-0.5 font-mono">
-                  Reference {referenceId} · Submitted {submissionDate}
+                  {[
+                    referenceId ? `Reference ${referenceId}` : null,
+                    submissionDate ? `Submitted ${submissionDate}` : "Registration saved",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               </div>
             </div>
@@ -198,17 +294,227 @@ export const RegistrationPendingPage: React.FC = () => {
               </div>
             )}
 
-            {/* REAL-TIME CHANGES REQUESTED BANNER */}
-            {verificationStatus === "CHANGES_REQUESTED" && (
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm flex items-start gap-3">
-                <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-amber-950">Action Required: Clarification Needed</p>
-                  <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
-                    {verificationNote ||
-                      "Please contact alumni@imcc.mespune.in to verify your details."}
-                  </p>
+            {resubmitSuccess && (
+              <div
+                role="status"
+                className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-start justify-between gap-3"
+              >
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{resubmitSuccess}</span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setResubmitSuccess(null)}
+                  className="font-semibold text-emerald-700 hover:underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {/* REAL-TIME CHANGES REQUESTED BANNER & SELF-SERVICE RESUBMISSION FORM */}
+            {verificationStatus === "CHANGES_REQUESTED" && (
+              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold text-amber-950">
+                        Action Required: Clarification Needed
+                      </p>
+                      <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
+                        {verificationNote ||
+                          "Please update your submitted registration details below or contact alumni@imcc.mespune.in."}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {!showResubmitForm ? (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResubmitError(null);
+                        setShowResubmitForm(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors shadow-2xs"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Edit & resubmit details</span>
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleSubmit(handleResubmit)}
+                    className="p-4 rounded-xl bg-white border border-amber-200/90 space-y-3.5 text-left"
+                  >
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                      <h3 className="text-xs font-bold text-slate-900">
+                        Update registration details
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResubmitError(null);
+                          setShowResubmitForm(false);
+                        }}
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-700"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+
+                    {resubmitError && (
+                      <div
+                        role="alert"
+                        className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1.5"
+                      >
+                        <p>{resubmitError}</p>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="resubmit-fullName"
+                          className="text-xs font-semibold text-slate-700"
+                        >
+                          Full name <span className="text-rose-500">*</span>
+                        </label>
+                        <Input
+                          id="resubmit-fullName"
+                          type="text"
+                          error={!!errors.fullName}
+                          {...register("fullName")}
+                          className="h-9 rounded-lg text-xs"
+                        />
+                        {errors.fullName && (
+                          <p className="text-[11px] text-rose-600">{errors.fullName.message}</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="resubmit-phone"
+                          className="text-xs font-semibold text-slate-700"
+                        >
+                          Mobile number <span className="text-rose-500">*</span>
+                        </label>
+                        <Input
+                          id="resubmit-phone"
+                          type="tel"
+                          maxLength={10}
+                          placeholder="9876543210"
+                          error={!!errors.phone}
+                          {...register("phone")}
+                          className="h-9 rounded-lg text-xs"
+                        />
+                        {errors.phone && (
+                          <p className="text-[11px] text-rose-600">{errors.phone.message}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="resubmit-program"
+                          className="text-xs font-semibold text-slate-700"
+                        >
+                          Program <span className="text-rose-500">*</span>
+                        </label>
+                        <select
+                          id="resubmit-program"
+                          {...register("program")}
+                          className="w-full h-9 rounded-lg bg-white border border-slate-200 text-xs px-2.5 text-slate-700 font-medium focus:outline-none focus:border-brand-iris"
+                        >
+                          <option value="MCA">MCA</option>
+                          <option value="MBA">MBA</option>
+                        </select>
+                        {errors.program && (
+                          <p className="text-[11px] text-rose-600">{errors.program.message}</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="resubmit-year"
+                          className="text-xs font-semibold text-slate-700"
+                        >
+                          Graduation year <span className="text-rose-500">*</span>
+                        </label>
+                        <select
+                          id="resubmit-year"
+                          {...register("graduationYear", { valueAsNumber: true })}
+                          className="w-full h-9 rounded-lg bg-white border border-slate-200 text-xs px-2.5 text-slate-700 font-medium focus:outline-none focus:border-brand-iris"
+                        >
+                          {graduationYears.map((yr) => (
+                            <option key={yr} value={yr}>
+                              {yr}
+                            </option>
+                          ))}
+                        </select>
+                        {errors.graduationYear && (
+                          <p className="text-[11px] text-rose-600">
+                            {errors.graduationYear.message}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="resubmit-enrollment"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        College enrollment number <span className="text-rose-500">*</span>
+                      </label>
+                      <Input
+                        id="resubmit-enrollment"
+                        type="text"
+                        placeholder="e.g. IMCC2021MCA045"
+                        error={!!errors.enrollmentNo}
+                        {...register("enrollmentNo")}
+                        className="h-9 rounded-lg text-xs font-mono"
+                      />
+                      {errors.enrollmentNo && (
+                        <p className="text-[11px] text-rose-600">{errors.enrollmentNo.message}</p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="resubmit-note"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        Clarification note for reviewer
+                      </label>
+                      <textarea
+                        id="resubmit-note"
+                        rows={2}
+                        placeholder="Optional message explaining the updated details..."
+                        {...register("note")}
+                        className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 resize-none focus:outline-none focus:border-brand-iris"
+                      />
+                      {errors.note && (
+                        <p className="text-[11px] text-rose-600">{errors.note.message}</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <Button
+                        type="submit"
+                        disabled={isResubmitting}
+                        className="h-9 px-4 rounded-lg bg-brand-iris hover:bg-brand-iris/90 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        <span>{isResubmitting ? "Resubmitting..." : "Submit updated details"}</span>
+                      </Button>
+                    </div>
+                  </form>
+                )}
               </div>
             )}
 
