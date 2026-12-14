@@ -97,22 +97,26 @@ export const FindAndInvitePage: React.FC = () => {
   }, [matches, minMatchFilter, searchQuery]);
 
   // ── Selection helpers ──
-  const toggleSelect = (alumniId: number) => {
+  const toggleSelect = (alumniId: number, alreadyInvited?: boolean) => {
+    if (alreadyInvited) return;
     setSelectedAlumniIds((prev) =>
       prev.includes(alumniId) ? prev.filter((id) => id !== alumniId) : [...prev, alumniId]
     );
   };
 
   const selectHighMatches = () => {
-    const highMatchIds = matches.filter((m) => m.matchPercentage >= 75).map((m) => m.alumniId);
+    const highMatchIds = matches
+      .filter((m) => !m.alreadyInvited && m.matchPercentage >= 75)
+      .map((m) => m.alumniId);
     setSelectedAlumniIds(highMatchIds);
   };
 
   const selectAllFiltered = () => {
-    if (selectedAlumniIds.length === filteredMatches.length) {
+    const selectable = filteredMatches.filter((m) => !m.alreadyInvited);
+    if (selectable.length > 0 && selectedAlumniIds.length === selectable.length) {
       setSelectedAlumniIds([]);
     } else {
-      setSelectedAlumniIds(filteredMatches.map((m) => m.alumniId));
+      setSelectedAlumniIds(selectable.map((m) => m.alumniId));
     }
   };
 
@@ -326,7 +330,9 @@ export const FindAndInvitePage: React.FC = () => {
             {!isLoading && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredMatches.map((alumnus: ActivityMatchScore) => {
-                  const isSelected = selectedAlumniIds.includes(alumnus.alumniId);
+                  const isAlreadyInvited = Boolean(alumnus.alreadyInvited);
+                  const isSelected =
+                    !isAlreadyInvited && selectedAlumniIds.includes(alumnus.alumniId);
 
                   // Match pill styling based on score
                   const getMatchPill = (pct: number) => {
@@ -359,12 +365,14 @@ export const FindAndInvitePage: React.FC = () => {
                   return (
                     <div
                       key={alumnus.alumniId}
-                      onClick={() => toggleSelect(alumnus.alumniId)}
+                      onClick={() => toggleSelect(alumnus.alumniId, isAlreadyInvited)}
                       className={cn(
-                        "bg-white rounded-2xl border p-5 space-y-3.5 transition-all cursor-pointer relative",
-                        isSelected
-                          ? "border-brand-iris ring-2 ring-brand-iris/20 shadow-md bg-brand-iris/[0.02]"
-                          : "border-slate-200 hover:border-slate-300 hover:shadow-sm"
+                        "bg-white rounded-2xl border p-5 space-y-3.5 transition-all relative",
+                        isAlreadyInvited
+                          ? "border-slate-200 bg-slate-50/70 opacity-75 cursor-not-allowed"
+                          : isSelected
+                            ? "border-brand-iris ring-2 ring-brand-iris/20 shadow-md bg-brand-iris/[0.02] cursor-pointer"
+                            : "border-slate-200 hover:border-slate-300 hover:shadow-sm cursor-pointer"
                       )}
                     >
                       {/* Card Header: Checkbox + Alumnus Info + Match Badge */}
@@ -373,13 +381,21 @@ export const FindAndInvitePage: React.FC = () => {
                           <input
                             type="checkbox"
                             checked={isSelected}
+                            disabled={isAlreadyInvited}
                             onChange={() => {}} // handled by parent onClick
-                            className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-iris focus:ring-brand-iris cursor-pointer"
+                            className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-iris focus:ring-brand-iris cursor-pointer disabled:cursor-not-allowed"
                           />
                           <div>
-                            <h3 className="text-base font-bold text-slate-900 leading-snug">
-                              {alumnus.fullName}
-                            </h3>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-base font-bold text-slate-900 leading-snug">
+                                {alumnus.fullName}
+                              </h3>
+                              {isAlreadyInvited && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Invited ({alumnus.invitationStatus || "SENT"})
+                                </span>
+                              )}
+                            </div>
                             <p className="text-xs text-slate-500 font-medium mt-0.5">
                               {alumnus.program ? `${alumnus.program} · ` : ""}Class of{" "}
                               {alumnus.graduationYear} ·{" "}
