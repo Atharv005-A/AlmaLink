@@ -15,6 +15,7 @@
 
 import { Request, Response } from "express";
 import * as ActivitiesService from "../services/activities.service.js";
+import { assertCoordinatorCellOwnership, ForbiddenError } from "../utils/authorization.js";
 
 // ─── GET /api/activities/categories ──────────────────────────────────────────
 /**
@@ -90,8 +91,14 @@ export async function getActivity(req: Request, res: Response): Promise<void> {
       return;
     }
 
+    assertCoordinatorCellOwnership(req.user, activity.cellId);
+
     res.status(200).json({ status: "success", data: activity });
-  } catch (error) {
+  } catch (error: any) {
+    if (error instanceof ForbiddenError) {
+      res.status(403).json({ status: "fail", message: error.message });
+      return;
+    }
     res.status(500).json({ status: "error", message: "Failed to fetch activity." });
   }
 }
@@ -143,6 +150,13 @@ export async function updateActivityStatus(req: Request, res: Response): Promise
       return;
     }
 
+    const existing = await ActivitiesService.getActivityById(activityId);
+    if (!existing) {
+      res.status(404).json({ status: "fail", message: "Activity not found." });
+      return;
+    }
+    assertCoordinatorCellOwnership(req.user, existing.cellId);
+
     const clientOrigin = req.headers.origin || process.env.CLIENT_URL || "http://localhost:5173";
     const updated = await ActivitiesService.updateActivityStatus(
       activityId,
@@ -157,6 +171,10 @@ export async function updateActivityStatus(req: Request, res: Response): Promise
       data: updated,
     });
   } catch (error: any) {
+    if (error instanceof ForbiddenError) {
+      res.status(403).json({ status: "fail", message: error.message });
+      return;
+    }
     // Service throws descriptive errors (e.g., invalid transition)
     res.status(400).json({ status: "fail", message: error.message });
   }
@@ -172,6 +190,13 @@ export async function updateActivityStatus(req: Request, res: Response): Promise
 export async function deleteActivity(req: Request, res: Response): Promise<void> {
   try {
     const activityId = parseInt(req.params.id, 10);
+    const existing = await ActivitiesService.getActivityById(activityId);
+    if (!existing) {
+      res.status(404).json({ status: "fail", message: "Activity not found." });
+      return;
+    }
+    assertCoordinatorCellOwnership(req.user, existing.cellId);
+
     await ActivitiesService.deleteActivity(activityId);
 
     res.status(200).json({
@@ -179,6 +204,10 @@ export async function deleteActivity(req: Request, res: Response): Promise<void>
       message: "Draft activity deleted successfully.",
     });
   } catch (error: any) {
+    if (error instanceof ForbiddenError) {
+      res.status(403).json({ status: "fail", message: error.message });
+      return;
+    }
     res.status(400).json({ status: "fail", message: error.message });
   }
 }
