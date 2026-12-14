@@ -154,39 +154,48 @@ export async function recordAttendance(
     requestedCompletionStatus: data.completionStatus,
   });
 
-  const participation = await prisma.participation.upsert({
-    where: {
-      invitationId: data.invitationId ?? -1,
-    },
-    update: {
-      role: data.role,
-      contributionType: data.contributionType ?? null,
-      attended: data.attended,
-      pointsAwarded: evaluation.pointsAwarded,
-      evidenceUrl: data.evidenceUrl || null,
-      completionStatus: evaluation.completionStatus,
-      verifiedById: evaluation.verifiedById,
-      verifiedAt: evaluation.verifiedAt,
-    },
-    create: {
-      activityId: data.activityId,
-      alumniId: data.alumniId,
-      invitationId: data.invitationId ?? null,
-      role: data.role,
-      contributionType: data.contributionType ?? null,
-      attended: data.attended,
-      pointsAwarded: evaluation.pointsAwarded,
-      evidenceUrl: data.evidenceUrl || null,
-      completionStatus: evaluation.completionStatus,
-      verifiedById: evaluation.verifiedById,
-      verifiedAt: evaluation.verifiedAt,
-    },
-    include: {
-      activity: { select: { title: true, cell: { select: { name: true } } } },
-      alumni: { select: { user: { select: { fullName: true } } } },
-      verifiedBy: { select: { fullName: true } },
-    },
-  });
+  const existingParticipation = data.invitationId
+    ? await prisma.participation.findUnique({
+        where: { invitationId: data.invitationId },
+      })
+    : await prisma.participation.findFirst({
+        where: { activityId: data.activityId, alumniId: data.alumniId },
+      });
+
+  const payloadFields = {
+    role: data.role,
+    contributionType: data.contributionType ?? null,
+    attended: data.attended,
+    pointsAwarded: evaluation.pointsAwarded,
+    evidenceUrl: data.evidenceUrl || null,
+    completionStatus: evaluation.completionStatus,
+    verifiedById: evaluation.verifiedById,
+    verifiedAt: evaluation.verifiedAt,
+  };
+
+  const participation = existingParticipation
+    ? await prisma.participation.update({
+        where: { participationId: existingParticipation.participationId },
+        data: payloadFields,
+        include: {
+          activity: { select: { title: true, cell: { select: { name: true } } } },
+          alumni: { select: { user: { select: { fullName: true } } } },
+          verifiedBy: { select: { fullName: true } },
+        },
+      })
+    : await prisma.participation.create({
+        data: {
+          activityId: data.activityId,
+          alumniId: data.alumniId,
+          invitationId: data.invitationId ?? null,
+          ...payloadFields,
+        },
+        include: {
+          activity: { select: { title: true, cell: { select: { name: true } } } },
+          alumni: { select: { user: { select: { fullName: true } } } },
+          verifiedBy: { select: { fullName: true } },
+        },
+      });
 
   if (evaluation.requiresApproval) {
     NotificationService.notifyAdmins({
