@@ -77,6 +77,18 @@ export interface EventAnnouncementEmailParams {
   portalLink: string;
 }
 
+export interface EventReminderEmailParams {
+  toEmail: string;
+  toName: string;
+  activityTitle: string;
+  cellName?: string;
+  startAt: string | Date;
+  venue: string;
+  expectedRole: string;
+  responseDeadline: string | Date;
+  portalLink: string;
+}
+
 export type AwardCycleEmailEventType =
   | "NOMINATION_OPENED"
   | "NOMINATION_EXTENDED"
@@ -718,6 +730,66 @@ export class EmailService {
       toEmail,
       toName,
       subject: meta.subject,
+      htmlContent,
+    });
+  }
+
+  /**
+   * Sends a gentle RSVP reminder email for a pending event invitation
+   */
+  static async sendEventReminderEmail({
+    toEmail,
+    toName,
+    activityTitle,
+    cellName,
+    startAt,
+    venue,
+    expectedRole,
+    responseDeadline,
+    portalLink,
+  }: EventReminderEmailParams): Promise<boolean> {
+    const safeName = escapeHtml(toName);
+    const safeTitle = escapeHtml(activityTitle);
+    const safeCell = escapeHtml(cellName || "MES IMCC Engagement Cell");
+    const safeRole = escapeHtml(expectedRole);
+    const safeVenue = escapeHtml(venue);
+
+    const htmlContent = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #E2E8F0; border-radius: 12px; background: #ffffff;">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <h2 style="color: #161D2C; margin: 0; font-size: 24px;">MES IMCC AlmaLink</h2>
+          <p style="color: #D97706; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 6px;">RSVP Reminder · ${safeCell}</p>
+        </div>
+
+        <h3 style="color: #1E293B; font-size: 18px; margin-bottom: 8px;">Reminder: ${safeTitle}</h3>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">Hello ${safeName},</p>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">
+          This is a friendly reminder regarding your invitation as <strong>${safeRole}</strong>. Please let the cell coordinator know your availability before <strong>${escapeHtml(formatIstDate(responseDeadline))}</strong>.
+        </p>
+
+        <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; margin: 20px 0; font-size: 13px; color: #334155; line-height: 1.5;">
+          <p style="margin: 6px 0;"><strong>Event Starts:</strong> ${escapeHtml(formatIstDateTime(startAt))}</p>
+          <p style="margin: 6px 0;"><strong>Venue:</strong> ${safeVenue}</p>
+          <p style="margin: 6px 0;"><strong>RSVP Deadline:</strong> ${escapeHtml(formatIstDate(responseDeadline))}</p>
+        </div>
+
+        <div style="text-align: center; margin: 28px 0;">
+          <a href="${escapeHtml(portalLink)}" style="background-color: #5D5FEF; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block;">
+            Respond Now
+          </a>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />
+        <p style="color: #94A3B8; font-size: 11px; text-align: center; margin: 0;">
+          MES Institute of Management & Career Courses, Pune · Since 1983
+        </p>
+      </div>
+    `;
+
+    return this.sendEmail({
+      toEmail,
+      toName,
+      subject: `RSVP Reminder: ${activityTitle} — MES IMCC AlmaLink`,
       htmlContent,
     });
   }

@@ -15,6 +15,7 @@
 
 import { prisma } from "../config/prisma.js";
 import { EmailService } from "./email.service.js";
+import { assertInvitationOwnership } from "../utils/authorization.js";
 import {
   ActivityMatchScore,
   BulkDispatchInvitationsInput,
@@ -52,6 +53,14 @@ export async function getMatchRecommendations(activityId: number): Promise<Activ
     },
   });
 
+  const existingInvitations = await prisma.invitation.findMany({
+    where: { activityId },
+    select: { alumniId: true, status: true },
+  });
+  const invitationStatusByAlumni = new Map(
+    existingInvitations.map((inv) => [inv.alumniId, inv.status])
+  );
+
   // Calculate tag intersection for each alumnus
   const scoredAlumni: ActivityMatchScore[] = alumniProfiles.map((alumnus: any) => {
     const rawSkills = Array.isArray(alumnus.skills) ? (alumnus.skills as string[]) : [];
@@ -85,6 +94,8 @@ export async function getMatchRecommendations(activityId: number): Promise<Activ
       matchPercentage,
       availability: alumnus.availability,
       isAvailable: Boolean(alumnus.availability),
+      alreadyInvited: invitationStatusByAlumni.has(alumnus.alumniId),
+      invitationStatus: invitationStatusByAlumni.get(alumnus.alumniId),
     };
   });
 
@@ -121,9 +132,24 @@ export async function bulkDispatchInvitations(
   }
 
   const deadlineDate = new Date(responseDeadline);
+  const uniqueAlumniIds = Array.from(new Set(alumniIds));
+
+  const existingInvites = await prisma.invitation.findMany({
+    where: {
+      activityId,
+      alumniId: { in: uniqueAlumniIds },
+    },
+    select: { alumniId: true },
+  });
+  const alreadyInvitedIds = new Set(existingInvites.map((inv) => inv.alumniId));
+  const netNewAlumniIds = uniqueAlumniIds.filter((id) => !alreadyInvitedIds.has(id));
+
+  if (netNewAlumniIds.length === 0) {
+    throw new Error("All selected alumni have already been invited to this activity.");
+  }
 
   const invitedProfiles = await prisma.alumniProfile.findMany({
-    where: { alumniId: { in: alumniIds } },
+    where: { alumniId: { in: netNewAlumniIds } },
     include: {
       user: {
         select: {
@@ -138,7 +164,7 @@ export async function bulkDispatchInvitations(
   // Create invitation records and in-app notifications atomically
   const createdInvitations = await prisma.$transaction(async (tx) => {
     const created = await Promise.all(
-      alumniIds.map((alumniId) =>
+      netNewAlumniIds.map((alumniId) =>
         tx.invitation.create({
           data: {
             activityId,
@@ -295,13 +321,21 @@ export async function getAlumniInvitations(userId: number) {
 }
 
 // ─── 5. Record Alumni RSVP (Accept or Decline) ────────────────────────────────
-export async function rsvpInvitation(invitationId: number, payload: RsvpInvitationInput) {
+export async function rsvpInvitation(
+  invitationId: number,
+  payload: RsvpInvitationInput,
+  requestingAlumniId?: number | null
+) {
   const invitation = await prisma.invitation.findUnique({
     where: { invitationId },
   });
 
   if (!invitation) {
     throw new Error("Invitation not found.");
+  }
+
+  if (requestingAlumniId !== undefined) {
+    assertInvitationOwnership(invitation.alumniId, requestingAlumniId);
   }
 
   return prisma.invitation.update({
@@ -312,4 +346,68 @@ export async function rsvpInvitation(invitationId: number, payload: RsvpInvitati
       respondedAt: new Date(),
     },
   });
+}
+
+// ─── 6. Send RSVP Reminder for Pending Invitation ─────────────────────────────
+export async function sendInvitationReminder(
+  invitationId: number,
+  clientOrigin = process.env.CLIENT_URL || "http://localhost:5173"
+) {
+  const invitation = await prisma.invitation.findUnique({
+    where: { invitationId },
+    include: {
+      activity: {
+        include: {
+          cell: { select: { name: true } },
+        },
+      },
+      alumni: {
+        include: {
+          user: {
+            select: {
+              userId: true,
+              fullName: true,
+              email: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!invitation) {
+    throw new Error("Invitation not found.");
+  }
+
+  if (invitation.status !== "SENT") {
+    throw new Error("Reminders can only be sent for invitations awaiting response.");
+  }
+
+  await prisma.notification.create({
+    data: {
+      userId: invitation.alumni.user.userId,
+      title: `RSVP Reminder: ${invitation.activity.title}`,
+      message: `Friendly reminder to respond to your ${invitation.expectedRole} invitation before ${invitation.responseDeadline.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}.`,
+      type: "INFO",
+      link: "/alumni/invitations",
+    },
+  });
+
+  await EmailService.sendEventReminderEmail({
+    toEmail: invitation.alumni.user.email,
+    toName: invitation.alumni.user.fullName,
+    activityTitle: invitation.activity.title,
+    cellName: invitation.activity.cell?.name,
+    startAt: invitation.activity.startAt,
+    venue: invitation.activity.venue,
+    expectedRole: invitation.expectedRole,
+    responseDeadline: invitation.responseDeadline,
+    portalLink: `${clientOrigin}/alumni/invitations`,
+  });
+
+  return {
+    invitationId: invitation.invitationId,
+    alumniName: invitation.alumni.user.fullName,
+    remindedAt: new Date().toISOString(),
+  };
 }
