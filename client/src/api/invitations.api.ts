@@ -39,7 +39,26 @@ export function useDispatchInvitations() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [INVITATIONS_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [MATCHMAKING_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: ["activities"] });
+    },
+  });
+}
+
+export function useSendInvitationReminder() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    { invitationId: number; alumniName: string; remindedAt: string },
+    Error,
+    number
+  >({
+    mutationFn: async (invitationId: number) => {
+      const { data } = await apiClient.post(`/invitations/${invitationId}/remind`);
+      return data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [INVITATIONS_QUERY_KEY] });
     },
   });
 }

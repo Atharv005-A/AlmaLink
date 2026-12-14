@@ -27,13 +27,15 @@ import {
   MapPin,
   UserPlus,
   ExternalLink,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 
 import { useActivity, useActivities } from "@/api/activities.api";
-import { useActivityInvitations } from "@/api/invitations.api";
+import { useActivityInvitations, useSendInvitationReminder } from "@/api/invitations.api";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { InvitationStatus, InvitationDTO } from "@almalink/shared";
-import { cn } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
 
 // Format date helper
 function formatDate(isoString: string): string {
@@ -55,9 +57,13 @@ export const InvitationTrackingPage: React.FC = () => {
   const { data: activity } = useActivity(activityId || undefined);
   const { data: invitations = [], isLoading } = useActivityInvitations(activityId);
 
-  // ── Local Filter State ──
+  // ── Local Filter & Reminder State ──
   const [filterStatus, setFilterStatus] = useState<InvitationStatus | "ALL">("ALL");
   const [reminderSentMap, setReminderSentMap] = useState<Record<number, boolean>>({});
+  const [remindingId, setRemindingId] = useState<number | null>(null);
+  const [reminderSuccess, setReminderSuccess] = useState<string | null>(null);
+  const [reminderError, setReminderError] = useState<string | null>(null);
+  const { mutate: dispatchReminder } = useSendInvitationReminder();
 
   // ── Metrics ──
   const totalSent = invitations.length;
@@ -74,7 +80,21 @@ export const InvitationTrackingPage: React.FC = () => {
   });
 
   const handleSendReminder = (invitationId: number) => {
-    setReminderSentMap((prev) => ({ ...prev, [invitationId]: true }));
+    setReminderError(null);
+    setReminderSuccess(null);
+    setRemindingId(invitationId);
+
+    dispatchReminder(invitationId, {
+      onSuccess: (res) => {
+        setRemindingId(null);
+        setReminderSentMap((prev) => ({ ...prev, [invitationId]: true }));
+        setReminderSuccess(`Reminder sent via email & portal notification to ${res.alumniName}.`);
+      },
+      onError: (err) => {
+        setRemindingId(null);
+        setReminderError(getErrorMessage(err, "Failed to dispatch reminder."));
+      },
+    });
   };
 
   // Status Badge Configuration
@@ -201,6 +221,44 @@ export const InvitationTrackingPage: React.FC = () => {
 
           {/* ── Main Container ─────────────────────────────────────────────────── */}
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            {reminderSuccess && (
+              <div
+                role="status"
+                className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>{reminderSuccess}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReminderSuccess(null)}
+                  className="font-semibold text-emerald-700 hover:underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {reminderError && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                  <span>{reminderError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReminderError(null)}
+                  className="font-semibold text-rose-700 hover:underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
             {/* ── Summary Metric Cards ────────────────────────────────────────── */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-1 shadow-sm">
@@ -352,16 +410,24 @@ export const InvitationTrackingPage: React.FC = () => {
                         {invitation.status === InvitationStatus.SENT && (
                           <button
                             onClick={() => handleSendReminder(invitation.invitationId)}
-                            disabled={reminderSent}
+                            disabled={reminderSent || remindingId === invitation.invitationId}
                             className={cn(
                               "inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all",
-                              reminderSent
+                              reminderSent || remindingId === invitation.invitationId
                                 ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                                 : "bg-brand-iris/10 text-brand-iris hover:bg-brand-iris hover:text-white"
                             )}
                           >
-                            <BellRing className="h-3 w-3" />
-                            {reminderSent ? "Reminder Sent" : "Send Reminder"}
+                            {remindingId === invitation.invitationId ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <BellRing className="h-3 w-3" />
+                            )}
+                            {remindingId === invitation.invitationId
+                              ? "Sending..."
+                              : reminderSent
+                                ? "Reminder Sent"
+                                : "Send Reminder"}
                           </button>
                         )}
                         {invitation.status === InvitationStatus.ACCEPTED && (
@@ -479,16 +545,24 @@ export const InvitationTrackingPage: React.FC = () => {
                             {invitation.status === InvitationStatus.SENT && (
                               <button
                                 onClick={() => handleSendReminder(invitation.invitationId)}
-                                disabled={reminderSent}
+                                disabled={reminderSent || remindingId === invitation.invitationId}
                                 className={cn(
                                   "inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold transition-all",
-                                  reminderSent
+                                  reminderSent || remindingId === invitation.invitationId
                                     ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                                     : "bg-brand-iris/10 text-brand-iris hover:bg-brand-iris hover:text-white"
                                 )}
                               >
-                                <BellRing className="h-3 w-3" />
-                                {reminderSent ? "Reminder Sent" : "Send Reminder"}
+                                {remindingId === invitation.invitationId ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <BellRing className="h-3 w-3" />
+                                )}
+                                {remindingId === invitation.invitationId
+                                  ? "Sending..."
+                                  : reminderSent
+                                    ? "Reminder Sent"
+                                    : "Send Reminder"}
                               </button>
                             )}
                             {invitation.status === InvitationStatus.ACCEPTED && (

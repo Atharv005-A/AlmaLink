@@ -42,6 +42,14 @@ router.get(
   InvitationsController.getByActivity
 );
 
+// 3b. Send RSVP reminder email & notification for a pending invitation (Cell Coordinator ONLY)
+// POST /api/invitations/:id/remind
+router.post("/:id/remind", requireRole(Role.CELL_COORDINATOR), InvitationsController.sendReminder);
+
+// 3b. Send RSVP reminder email & notification for a pending invitation (Cell Coordinator ONLY)
+// POST /api/invitations/:id/remind
+router.post("/:id/remind", requireRole(Role.CELL_COORDINATOR), InvitationsController.sendReminder);
+
 // 4. Get invitations for the logged-in alumnus
 // GET /api/invitations/my
 router.get(

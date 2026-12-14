@@ -29,6 +29,7 @@ import {
   AwardNominationStatus,
   CastAwardVoteInput,
   CreateAwardNominationInput,
+  getAcademicYearDateRange,
   LeaderboardEntryDTO,
 } from "@almalink/shared";
 
@@ -41,18 +42,25 @@ export class AwardsService {
     cellId?: number;
     batch?: number;
   }): Promise<LeaderboardEntryDTO[]> {
+    const academicRange = getAcademicYearDateRange(filters.academicYear);
+    const activityWhere = {
+      ...(filters.cellId ? { cellId: filters.cellId } : {}),
+      ...(academicRange
+        ? {
+            startAt: {
+              gte: academicRange.start,
+              lte: academicRange.end,
+            },
+          }
+        : {}),
+    };
+
     // Fetch all verified attended participations with related activity, cell, and alumni details
     const participations = await prisma.participation.findMany({
       where: {
         attended: true,
         verifiedAt: { not: null },
-        ...(filters.cellId
-          ? {
-              activity: {
-                cellId: filters.cellId,
-              },
-            }
-          : {}),
+        ...(Object.keys(activityWhere).length > 0 ? { activity: activityWhere } : {}),
         ...(filters.batch
           ? {
               alumni: {

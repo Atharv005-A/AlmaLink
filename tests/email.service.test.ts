@@ -108,5 +108,21 @@ describe("Brevo Transactional Email Service", () => {
 
     const postBody = JSON.parse(fetchMock.mock.calls[3][1].body as string);
     expect(postBody.subject).toContain("New IMCC Event Posted: Annual Alumni Meet");
+
+    await EmailService.sendEventReminderEmail({
+      toEmail: "pending@example.com",
+      toName: "Pending Alumnus",
+      activityTitle: "Mock Interview Drive",
+      cellName: "Placement Cell",
+      startAt: "2026-12-22T10:00:00.000Z",
+      venue: "IMCC Seminar Hall",
+      expectedRole: "Interview Panelist",
+      responseDeadline: "2026-12-19",
+      portalLink: "http://localhost:5173/alumni/invitations",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    const reminderBody = JSON.parse(fetchMock.mock.calls[4][1].body as string);
+    expect(reminderBody.subject).toContain("RSVP Reminder: Mock Interview Drive");
   });
 });

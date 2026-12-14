@@ -36,4 +36,6 @@ export interface ActivityMatchScore {
   matchPercentage: number;
   availability?: string | null;
   isAvailable: boolean;
+  alreadyInvited?: boolean;
+  invitationStatus?: string;
 }

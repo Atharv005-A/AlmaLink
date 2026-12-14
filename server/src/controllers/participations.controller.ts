@@ -13,11 +13,24 @@
  */
 
 import { Request, Response } from "express";
+import { prisma } from "../config/prisma.js";
 import * as ParticipationService from "../services/participations.service.js";
+import { assertCoordinatorCellOwnership, ForbiddenError } from "../utils/authorization.js";
 
 // POST /api/participations
 export async function recordAttendance(req: Request, res: Response): Promise<void> {
   try {
+    const activityId = Number(req.body.activityId);
+    const activity = await prisma.activity.findUnique({
+      where: { activityId },
+      select: { cellId: true },
+    });
+    if (!activity) {
+      res.status(404).json({ status: "fail", message: "Activity not found." });
+      return;
+    }
+    assertCoordinatorCellOwnership(req.user, activity.cellId);
+
     const verifiedById = req.user?.userId ?? 1;
     const record = await ParticipationService.recordAttendance(req.body, verifiedById);
 
@@ -29,6 +42,10 @@ export async function recordAttendance(req: Request, res: Response): Promise<voi
       data: record,
     });
   } catch (error: any) {
+    if (error instanceof ForbiddenError) {
+      res.status(403).json({ status: "fail", message: error.message });
+      return;
+    }
     res.status(500).json({
       status: "error",
       message: error.message || "Failed to record participation",
@@ -45,6 +62,16 @@ export async function getByActivity(req: Request, res: Response): Promise<void> 
       return;
     }
 
+    const activity = await prisma.activity.findUnique({
+      where: { activityId },
+      select: { cellId: true },
+    });
+    if (!activity) {
+      res.status(404).json({ status: "fail", message: "Activity not found." });
+      return;
+    }
+    assertCoordinatorCellOwnership(req.user, activity.cellId);
+
     const records = await ParticipationService.getActivityParticipations(activityId);
     res.status(200).json({
       status: "success",
@@ -52,6 +79,10 @@ export async function getByActivity(req: Request, res: Response): Promise<void> 
       data: records,
     });
   } catch (error: any) {
+    if (error instanceof ForbiddenError) {
+      res.status(403).json({ status: "fail", message: error.message });
+      return;
+    }
     res.status(500).json({
       status: "error",
       message: error.message || "Failed to retrieve participation records",

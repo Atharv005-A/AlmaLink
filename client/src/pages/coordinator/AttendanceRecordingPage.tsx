@@ -112,6 +112,7 @@ export const AttendanceRecordingPage: React.FC = () => {
       attended: existing ? existing.attended : false,
       pointsAwarded: existing ? existing.pointsAwarded : activity?.pointsWeight || 15,
       evidenceUrl: existing?.evidenceUrl || "",
+      completionStatus: existing?.completionStatus ?? null,
       isRecorded: !!existing,
       verifiedAt: existing?.verifiedAt,
     };
@@ -129,6 +130,7 @@ export const AttendanceRecordingPage: React.FC = () => {
       attended: p.attended,
       pointsAwarded: p.pointsAwarded,
       evidenceUrl: p.evidenceUrl || "",
+      completionStatus: p.completionStatus ?? null,
       isRecorded: true,
       verifiedAt: p.verifiedAt,
     }));
@@ -143,9 +145,12 @@ export const AttendanceRecordingPage: React.FC = () => {
 
   // Metrics
   const totalEligible = rosterItems.length;
-  const verifiedAttendedCount = rosterItems.filter((r) => r.isRecorded && r.attended).length;
+  const verifiedAttendedCount = rosterItems.filter(
+    (r) => r.isRecorded && r.attended && r.completionStatus !== "REJECTED"
+  ).length;
   const totalPointsAwarded = rosterItems.reduce(
-    (sum, r) => sum + (r.isRecorded && r.attended ? r.pointsAwarded : 0),
+    (sum, r) =>
+      sum + (r.isRecorded && r.attended && r.completionStatus !== "REJECTED" ? r.pointsAwarded : 0),
     0
   );
 
@@ -395,7 +400,12 @@ export const AttendanceRecordingPage: React.FC = () => {
                             )}
                           </div>
                           {item.isRecorded ? (
-                            item.attended ? (
+                            item.completionStatus === "REJECTED" ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                                <XCircle className="h-3 w-3" />
+                                Rejected
+                              </span>
+                            ) : item.attended ? (
                               !item.verifiedAt ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
                                   <Clock className="h-3 w-3" />
@@ -503,7 +513,12 @@ export const AttendanceRecordingPage: React.FC = () => {
 
                             <td className="px-4 py-4">
                               {item.isRecorded ? (
-                                item.attended ? (
+                                item.completionStatus === "REJECTED" ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                    <XCircle className="h-3 w-3" />
+                                    Rejected
+                                  </span>
+                                ) : item.attended ? (
                                   !item.verifiedAt ? (
                                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                       <Clock className="h-3 w-3" />

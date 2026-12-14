@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { getCurrentAcademicYear, getRecentAcademicYears } from "../shared/src/index.js";
+import {
+  getAcademicYearDateRange,
+  getCurrentAcademicYear,
+  getRecentAcademicYears,
+} from "../shared/src/index.js";
 
 describe("Academic Year Utility", () => {
   it("resolves July through December to currentStartYear-(startYear+1)", () => {
@@ -24,5 +28,16 @@ describe("Academic Year Utility", () => {
       "2024-25",
     ]);
     expect(getRecentAcademicYears(0, new Date(2026, 11, 11))).toEqual([]);
+  });
+
+  it("resolves valid academic year strings to July–June IST date bounds and rejects invalid labels", () => {
+    const range = getAcademicYearDateRange("2026-27");
+    expect(range).not.toBeNull();
+    expect(range!.start.toISOString()).toBe("2026-06-30T18:30:00.000Z");
+    expect(range!.end.toISOString()).toBe("2027-06-30T18:29:59.999Z");
+
+    expect(getAcademicYearDateRange("2026-29")).toBeNull();
+    expect(getAcademicYearDateRange("invalid")).toBeNull();
+    expect(getAcademicYearDateRange(undefined)).toBeNull();
   });
 });
