@@ -18,7 +18,7 @@ export interface ActivityListFilters {
 }
 
 export function useActivityCategories() {
-  return useQuery({
+  return useQuery<{ categoryId: number; name: string }[]>({
     queryKey: [CATEGORIES_QUERY_KEY],
     queryFn: async () => {
       const { data } = await apiClient.get("/activities/categories");

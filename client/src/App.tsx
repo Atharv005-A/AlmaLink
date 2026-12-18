@@ -1,8 +1,9 @@
 import React from "react";
-import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Role } from "@almalink/shared";
 import { ProtectedRoute } from "@/components/common/ProtectedRoute";
+import { HomePage } from "@/pages/public/HomePage";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { RegisterPage } from "@/pages/auth/RegisterPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
@@ -369,8 +370,8 @@ export const App: React.FC = () => {
             }
           />
 
-          {/* Default Redirect to Login */}
-          <Route path="/" element={<Navigate to="/login" replace />} />
+          {/* Public Landing / Homepage */}
+          <Route path="/" element={<HomePage />} />
 
           {/* Fallback 404 */}
           <Route
@@ -379,12 +380,17 @@ export const App: React.FC = () => {
               <div className="min-h-screen flex flex-col items-center justify-center p-4 text-center">
                 <h1 className="text-4xl font-bold text-slate-900">404</h1>
                 <p className="text-sm text-slate-500 mt-2">Page not found</p>
-                <Link
-                  to="/login"
-                  className="mt-4 text-xs font-semibold text-brand-iris hover:underline"
-                >
-                  Back to Sign In
-                </Link>
+                <div className="mt-4 flex items-center gap-4">
+                  <Link to="/" className="text-xs font-semibold text-brand-iris hover:underline">
+                    Back to home
+                  </Link>
+                  <Link
+                    to="/login"
+                    className="text-xs font-semibold text-slate-600 hover:underline"
+                  >
+                    Sign in
+                  </Link>
+                </div>
               </div>
             }
           />
