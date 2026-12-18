@@ -1,5 +1,6 @@
 import { Router } from "express";
 import authRoutes from "./auth.routes.js";
+import publicRoutes from "./public.routes.js";
 import activitiesRoutes from "./activities.routes.js";
 import invitationsRoutes from "./invitations.routes.js";
 import verificationsRoutes from "./verifications.routes.js";
@@ -15,6 +16,7 @@ const apiRouter = Router();
 
 // Module 1: Authentication & Role Management
 apiRouter.use("/auth", authRoutes);
+apiRouter.use("/public", publicRoutes);
 
 // Module 2: Alumni Verification Queue & Alumni Portal
 apiRouter.use("/verifications", verificationsRoutes);
