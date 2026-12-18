@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { loginSchema, type LoginInput, Role } from "@almalink/shared";
+import { loginSchema, type LoginInput, type Role } from "@almalink/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authApi } from "@/api/auth.api";
@@ -13,6 +13,7 @@ import {
   saveAuthSession,
   updateStoredUser,
 } from "@/lib/auth-storage";
+import { getRoleDestination } from "@/lib/role-redirect";
 import { Eye, EyeOff, ArrowRight, AlertCircle } from "lucide-react";
 
 export const LoginPage: React.FC = () => {
@@ -41,22 +42,11 @@ export const LoginPage: React.FC = () => {
       alumniVerificationStatus?: string | null,
       replace = false
     ) => {
-      if (user.role === Role.SUPER_ADMIN || user.role === Role.COLLEGE_ADMIN) {
-        navigate("/admin/dashboard", { replace });
-      } else if (user.role === Role.CELL_COORDINATOR) {
-        navigate("/coordinator/dashboard", { replace });
-      } else if (user.role === Role.ALUMNI) {
-        if (alumniVerificationStatus !== "VERIFIED") {
-          navigate("/alumni/pending", {
-            replace,
-            state: { fullName: user.fullName, email: user.email },
-          });
-        } else {
-          navigate("/alumni/home", { replace });
-        }
-      } else {
-        navigate("/", { replace });
-      }
+      const destination = getRoleDestination(user, alumniVerificationStatus);
+      navigate(destination.path, {
+        replace,
+        ...(destination.state ? { state: destination.state } : {}),
+      });
     },
     [navigate]
   );
@@ -128,7 +118,9 @@ export const LoginPage: React.FC = () => {
       {/* MOBILE TOP BAR: Brand Header (Visible ONLY on Mobile < lg)     */}
       {/* ============================================================== */}
       <div className="lg:hidden bg-[#161D2C] px-5 py-3.5 flex items-center shadow-sm shrink-0">
-        <img src="/imcc-almalink-logo-white.svg" alt="MES IMCC AlmaLink" className="h-9 w-auto" />
+        <Link to="/" aria-label="IMCC AlmaLink home">
+          <img src="/imcc-almalink-logo-white.svg" alt="MES IMCC AlmaLink" className="h-9 w-auto" />
+        </Link>
       </div>
 
       {/* ============================================================== */}
@@ -138,11 +130,13 @@ export const LoginPage: React.FC = () => {
         <div className="w-full max-w-[500px] ml-auto flex flex-col justify-between h-full">
           {/* Top: Institution Logo (Noticeably Enlarged) */}
           <div className="pt-2">
-            <img
-              src="/imcc-almalink-logo-white.svg"
-              alt="MES IMCC AlmaLink"
-              className="h-12 sm:h-14 lg:h-16 w-auto"
-            />
+            <Link to="/" aria-label="IMCC AlmaLink home" className="inline-block">
+              <img
+                src="/imcc-almalink-logo-white.svg"
+                alt="MES IMCC AlmaLink"
+                className="h-12 sm:h-14 lg:h-16 w-auto"
+              />
+            </Link>
           </div>
 
           {/* Middle: Brand Promise & Campus Life */}
