@@ -3,6 +3,10 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-padding-top: 5.5rem;
+  }
+
   :root {
     --background: 210 40% 98%;
     --foreground: 222 47% 11%;
@@ -28,6 +32,87 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @keyframes almalink-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+
+  .scroll-cue-float {
+    animation: almalink-float 2.8s ease-in-out infinite;
+  }
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.homepage-menu-trigger {
+  anchor-name: --homepage-menu-trigger;
+}
+
+.homepage-mobile-popover {
+  position: fixed;
+  inset: auto;
+  inset-block-start: 4.25rem;
+  inset-block-start: anchor(--homepage-menu-trigger bottom);
+  inset-inline-end: 1rem;
+  inline-size: min(85dvw, 21rem);
+  max-inline-size: calc(100dvw - 2rem);
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 6rem);
+  margin-block-start: 0.5rem;
+  overflow: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .homepage-mobile-popover[popover] {
+    transition:
+      opacity 180ms ease,
+      translate 180ms ease,
+      display 180ms ease,
+      overlay 180ms ease;
+    transition-behavior: allow-discrete;
+    opacity: 0;
+    translate: 0 -0.35rem;
+  }
+
+  .homepage-mobile-popover[popover]:is(:popover-open, .\:popover-open) {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .homepage-mobile-popover[popover]:is(:popover-open, .\:popover-open) {
+      opacity: 0;
+      translate: 0 -0.35rem;
+    }
   }
 }
 
