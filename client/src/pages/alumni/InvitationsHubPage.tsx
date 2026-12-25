@@ -24,6 +24,7 @@ import {
   Shield,
   Loader2,
   Inbox,
+  AlertCircle,
 } from "lucide-react";
 
 import { useAlumniInvitations, useRsvpInvitation } from "@/api/invitations.api";
@@ -68,7 +69,12 @@ export const InvitationsHubPage: React.FC = () => {
     .join(" · ");
 
   // ── Fetch Invitations ──
-  const { data: invitations = [], isLoading } = useAlumniInvitations(alumnus.alumniId);
+  const {
+    data: invitations = [],
+    isLoading,
+    isError: isInvitesError,
+    error: invitesError,
+  } = useAlumniInvitations(alumnus.alumniId);
   const { mutate: submitRsvp, isPending: isSubmittingRsvp } = useRsvpInvitation();
 
   // ── UI Filter State ──
@@ -165,6 +171,21 @@ export const InvitationsHubPage: React.FC = () => {
               </p>
             </div>
           </div>
+
+          {isInvitesError && (
+            <div
+              role="alert"
+              className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-medium flex items-center gap-2"
+            >
+              <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+              <span>
+                {getErrorMessage(
+                  invitesError,
+                  "Failed to load your event invitations. Please refresh the page."
+                )}
+              </span>
+            </div>
+          )}
 
           {/* Privacy & Impact Notice */}
           <div className="p-4 rounded-2xl bg-gradient-to-r from-brand-iris/10 via-brand-iris/5 to-transparent border border-brand-iris/20 flex items-center justify-between gap-4">
