@@ -323,13 +323,13 @@ export class AlumniController {
         orderBy: { sentAt: "desc" },
       });
 
-      // 1. Calculate Metrics
+      // 1. Calculate Metrics (only verified non-rejected entries count toward approved totals)
       const attendedParticipations = participations.filter((p) => p.attended);
-      const approvedContributions = attendedParticipations.length;
-      const approvedPoints = attendedParticipations.reduce(
-        (sum, p) => sum + (p.pointsAwarded || p.activity.pointsWeight || 0),
-        0
+      const approvedParticipations = attendedParticipations.filter(
+        (p) => p.verifiedAt !== null && p.completionStatus !== "REJECTED"
       );
+      const approvedContributions = approvedParticipations.length;
+      const approvedPoints = approvedParticipations.reduce((sum, p) => sum + p.pointsAwarded, 0);
 
       // Pending invitations awaiting RSVP
       const pendingInvitations = invitations.filter((i) => i.status === "SENT");
@@ -371,15 +371,18 @@ export class AlumniController {
         : null;
 
       // 4. Contribution History Table List
-      const contributionHistory = attendedParticipations.map((p) => ({
-        participationId: p.participationId,
-        date: p.createdAt.toISOString(),
-        activityTitle: p.activity.title,
-        cellName: p.activity.cell.name,
-        categoryName: p.activity.category.name,
-        points: p.pointsAwarded || p.activity.pointsWeight,
-        status: p.verifiedAt ? "Approved" : "Pending",
-      }));
+      const contributionHistory = attendedParticipations.map((p) => {
+        const isRejected = p.completionStatus === "REJECTED";
+        return {
+          participationId: p.participationId,
+          date: p.createdAt.toISOString(),
+          activityTitle: p.activity.title,
+          cellName: p.activity.cell.name,
+          categoryName: p.activity.category.name,
+          points: isRejected ? 0 : p.verifiedAt ? p.pointsAwarded : p.activity.pointsWeight,
+          status: isRejected ? "Rejected" : p.verifiedAt ? "Approved" : "Pending",
+        };
+      });
 
       // 5. Pending Records List (accepted invitations pending event completion / attendance)
       const pendingRecords = invitations
@@ -439,7 +442,10 @@ export class AlumniController {
           },
         },
         participations: {
-          where: { OR: [{ attended: true }, { pointsAwarded: { gt: 0 } }] },
+          where: {
+            completionStatus: { not: "REJECTED" },
+            OR: [{ attended: true }, { pointsAwarded: { gt: 0 } }],
+          },
           select: { pointsAwarded: true },
         },
       };
