@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Role } from "@almalink/shared";
 import {
+  assertActivityAllowsInvitations,
   assertCoordinatorCellOwnership,
   assertInvitationOwnership,
   ForbiddenError,
@@ -32,5 +33,15 @@ describe("Domain 2 Authorization Ownership Guards", () => {
     expect(() => assertInvitationOwnership(42, 99)).toThrow(ForbiddenError);
     expect(() => assertInvitationOwnership(42, null)).toThrow(ForbiddenError);
     expect(() => assertInvitationOwnership(42, undefined)).toThrow(ForbiddenError);
+  });
+
+  it("allows invitation dispatch only for PUBLISHED or ONGOING activities", () => {
+    expect(() => assertActivityAllowsInvitations("PUBLISHED")).not.toThrow();
+    expect(() => assertActivityAllowsInvitations("ONGOING")).not.toThrow();
+
+    expect(() => assertActivityAllowsInvitations("DRAFT")).toThrow(/DRAFT/);
+    expect(() => assertActivityAllowsInvitations("COMPLETED", "send RSVP reminders")).toThrow(
+      /COMPLETED/
+    );
   });
 });

@@ -17,7 +17,7 @@ import { TableSkeleton } from "@/components/ui/skeleton";
 import { useLeaderboard, useAwardWinner, LeaderboardEntryDTO } from "@/api/awards.api";
 import { useCells } from "@/api/staff-cells.api";
 import { getStoredUser } from "@/lib/auth-storage";
-import { getCurrentAcademicYear, getRecentAcademicYears } from "@/lib/utils";
+import { getCurrentAcademicYear, getRecentAcademicYears, getErrorMessage } from "@/lib/utils";
 import {
   Trophy,
   Award,
@@ -29,6 +29,7 @@ import {
   Sparkles,
   ChevronRight,
   ShieldAlert,
+  AlertCircle,
   X,
   Star,
   CheckCircle2,
@@ -57,7 +58,12 @@ export const LeaderboardPage: React.FC = () => {
   const cellIdParam = selectedCellId === "ALL" ? undefined : selectedCellId;
   const batchParam = batchFilter !== "ALL" ? parseInt(batchFilter, 10) : undefined;
 
-  const { data: leaderboard = [], isLoading } = useLeaderboard({
+  const {
+    data: leaderboard = [],
+    isLoading,
+    isError: isLeaderboardError,
+    error: leaderboardError,
+  } = useLeaderboard({
     academicYear,
     cellId: cellIdParam,
     batch: batchParam,
@@ -141,6 +147,22 @@ export const LeaderboardPage: React.FC = () => {
               </Link>
             </div>
           </div>
+
+          {/* Query Error Alert */}
+          {isLeaderboardError && (
+            <div
+              role="alert"
+              className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-medium flex items-center gap-2"
+            >
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>
+                {getErrorMessage(
+                  leaderboardError,
+                  "Failed to load leaderboard rankings. Please refresh the page."
+                )}
+              </span>
+            </div>
+          )}
 
           {/* Official Announced Annual Award Winner Spotlight */}
           {announcedWinner && (

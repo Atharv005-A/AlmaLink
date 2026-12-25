@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { createActivitySchema } from "../shared/src/schemas/activity.schema.js";
+import {
+  createActivitySchema,
+  updateActivitySchema,
+} from "../shared/src/schemas/activity.schema.js";
 
 describe("Activity & Event Creation Schemas (Module 3)", () => {
   const validActivity = {
@@ -91,5 +94,36 @@ describe("Activity & Event Creation Schemas (Module 3)", () => {
       pointsWeight: 150,
     });
     expect(excessivePoints.success).toBe(false);
+  });
+
+  it("should reject activity schedules where endAt is not after startAt", () => {
+    const equalBounds = createActivitySchema.safeParse({
+      ...validActivity,
+      endAt: validActivity.startAt,
+    });
+    expect(equalBounds.success).toBe(false);
+
+    const reversedBounds = createActivitySchema.safeParse({
+      ...validActivity,
+      startAt: "2026-11-25T14:00:00.000Z",
+      endAt: "2026-11-25T12:00:00.000Z",
+    });
+    expect(reversedBounds.success).toBe(false);
+  });
+
+  it("should validate partial Draft updates and reject inverted dates on updateActivitySchema", () => {
+    expect(
+      updateActivitySchema.safeParse({
+        title: "Updated Cloud Session",
+        pointsWeight: 20,
+      }).success
+    ).toBe(true);
+
+    expect(
+      updateActivitySchema.safeParse({
+        startAt: "2026-11-25T15:00:00.000Z",
+        endAt: "2026-11-25T14:00:00.000Z",
+      }).success
+    ).toBe(false);
   });
 });

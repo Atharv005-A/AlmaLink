@@ -107,13 +107,31 @@ export const AwardsManagementPage: React.FC = () => {
   }, [verifiedAlumni, nomAlumniId]);
 
   // API hooks
-  const { data: cycle, isLoading: loadingCycle } = useAwardCycle(academicYear);
-  const { data: nominations = [], isLoading: loadingNominations } = useAwardNominations({
+  const {
+    data: cycle,
+    isLoading: loadingCycle,
+    isError: isCycleError,
+    error: cycleErrObj,
+  } = useAwardCycle(academicYear);
+  const {
+    data: nominations = [],
+    isLoading: loadingNominations,
+    isError: isNominationsError,
+    error: nominationsErrObj,
+  } = useAwardNominations({
     academicYear,
   });
   const { data: shortlist = [] } = useAwardShortlist(academicYear);
-  const { data: votingStatus } = useVotingStatus(academicYear);
-  const { data: currentWinner } = useAwardWinner(academicYear);
+  const {
+    data: votingStatus,
+    isError: isVotingError,
+    error: votingErrObj,
+  } = useVotingStatus(academicYear);
+  const {
+    data: currentWinner,
+    isError: isWinnerError,
+    error: winnerErrObj,
+  } = useAwardWinner(academicYear);
 
   const openNominationMutation = useOpenNominationWindow();
   const extendNominationMutation = useExtendNominationWindow();
@@ -415,6 +433,21 @@ export const AwardsManagementPage: React.FC = () => {
               </div>
             )}
           </div>
+
+          {(isCycleError || isNominationsError || isVotingError || isWinnerError) && (
+            <div
+              role="alert"
+              className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-medium flex items-center gap-2"
+            >
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>
+                {getErrorMessage(
+                  cycleErrObj || nominationsErrObj || votingErrObj || winnerErrObj,
+                  "Failed to load annual awards data. Please refresh the page."
+                )}
+              </span>
+            </div>
+          )}
 
           {/* Award Cycle Governance Banner (Window Dates, Phase & HOD Controls) */}
           <AwardCycleBanner

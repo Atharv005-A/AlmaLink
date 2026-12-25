@@ -16,7 +16,7 @@
  */
 
 import { prisma } from "../config/prisma.js";
-import { CreateActivityInput } from "@almalink/shared";
+import { CreateActivityInput, UpdateActivityInput } from "@almalink/shared";
 import { EmailService } from "./email.service.js";
 
 // ─── Activity Category Seed Data (Real IMCC Pune Event Types) ───────────────
@@ -136,6 +136,54 @@ export async function createActivity(data: CreateActivityInput, createdBy: numbe
     include: activityInclude,
   });
   return formatActivityDTO(row);
+}
+
+// ─── 4b. Update an existing DRAFT activity ───────────────────────────────────
+/**
+ * Updates fields on a DRAFT activity. Published, ongoing, or completed events
+ * cannot be edited directly so schedules and commitments already sent to alumni
+ * remain immutable.
+ */
+export async function updateActivity(activityId: number, data: UpdateActivityInput) {
+  const existing = await prisma.activity.findUnique({
+    where: { activityId },
+  });
+
+  if (!existing) {
+    throw new Error("Activity not found.");
+  }
+
+  if (existing.status !== "DRAFT") {
+    throw new Error(
+      `Only DRAFT activities can be edited (current status: ${existing.status}). Un-publish to Draft first if schedule changes are needed.`
+    );
+  }
+
+  const nextStartAt = data.startAt ? new Date(data.startAt) : existing.startAt;
+  const nextEndAt = data.endAt ? new Date(data.endAt) : existing.endAt;
+  if (nextEndAt <= nextStartAt) {
+    throw new Error("End date and time must be after start date and time.");
+  }
+
+  const updated = await prisma.activity.update({
+    where: { activityId },
+    data: {
+      ...(data.categoryId !== undefined ? { categoryId: data.categoryId } : {}),
+      ...(data.title !== undefined ? { title: data.title } : {}),
+      ...(data.description !== undefined ? { description: data.description } : {}),
+      ...(data.requiredExpertise !== undefined
+        ? { requiredExpertise: data.requiredExpertise }
+        : {}),
+      ...(data.startAt !== undefined ? { startAt: new Date(data.startAt) } : {}),
+      ...(data.endAt !== undefined ? { endAt: new Date(data.endAt) } : {}),
+      ...(data.venue !== undefined ? { venue: data.venue } : {}),
+      ...(data.meetingLink !== undefined ? { meetingLink: data.meetingLink || null } : {}),
+      ...(data.pointsWeight !== undefined ? { pointsWeight: data.pointsWeight } : {}),
+    },
+    include: activityInclude,
+  });
+
+  return formatActivityDTO(updated);
 }
 
 // ─── 5. Update activity status (lifecycle transitions) ───────────────────────

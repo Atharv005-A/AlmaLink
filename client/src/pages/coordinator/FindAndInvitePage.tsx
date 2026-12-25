@@ -27,12 +27,13 @@ import {
   Users,
   X,
   Loader2,
+  AlertCircle,
 } from "lucide-react";
 
 import { useActivity } from "@/api/activities.api";
 import { useMatchmaking, useDispatchInvitations } from "@/api/invitations.api";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ActivityMatchScore } from "@almalink/shared";
+import { ActivityMatchScore, ActivityStatus } from "@almalink/shared";
 import { cn, getErrorMessage } from "@/lib/utils";
 
 // Format date helper
@@ -55,8 +56,26 @@ export const FindAndInvitePage: React.FC = () => {
     new URLSearchParams(location.search).get("from") === "invitations";
 
   // ── Fetch current activity & matchmaking list ──
-  const { data: activity } = useActivity(activityId || undefined);
-  const { data: matches = [], isLoading } = useMatchmaking(activityId);
+  const {
+    data: activity,
+    isError: isActivityError,
+    error: activityError,
+  } = useActivity(activityId || undefined);
+  const {
+    data: matches = [],
+    isLoading,
+    isError: isMatchesError,
+    error: matchesError,
+  } = useMatchmaking(activityId);
+
+  const todayIst = useMemo(
+    () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()),
+    []
+  );
+  const isActivityEligibleForInvites =
+    !activity ||
+    activity.status === ActivityStatus.PUBLISHED ||
+    activity.status === ActivityStatus.ONGOING;
 
   // ── Local UI State ──
   const [searchQuery, setSearchQuery] = useState("");
@@ -124,6 +143,21 @@ export const FindAndInvitePage: React.FC = () => {
   const handleDispatch = () => {
     if (selectedAlumniIds.length === 0) return;
     setDispatchError(null);
+
+    if (!isActivityEligibleForInvites) {
+      setDispatchError(
+        `Cannot invite alumni while event status is ${activity?.status}. Only Published or Ongoing activities are eligible.`
+      );
+      return;
+    }
+    if (expectedRole.trim().length < 2) {
+      setDispatchError("Please specify an expected alumni role (at least 2 characters).");
+      return;
+    }
+    if (!responseDeadline || responseDeadline < todayIst) {
+      setDispatchError("RSVP response deadline must be today or a future date.");
+      return;
+    }
 
     dispatchInvites(
       {
@@ -237,6 +271,36 @@ export const FindAndInvitePage: React.FC = () => {
 
           {/* ── Main Content Area ─────────────────────────────────────────────── */}
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            {(isActivityError || isMatchesError) && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex items-center gap-2"
+              >
+                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                <span>
+                  {getErrorMessage(
+                    activityError || matchesError,
+                    "Failed to load activity matchmaking recommendations. Please refresh."
+                  )}
+                </span>
+              </div>
+            )}
+
+            {activity && !isActivityEligibleForInvites && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm flex items-center gap-2"
+              >
+                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>
+                  Invitations are locked while this event is <strong>{activity.status}</strong>.{" "}
+                  {activity.status === ActivityStatus.DRAFT
+                    ? "Publish the event first from Activities before dispatching invites."
+                    : "Completed events can no longer send new invitations."}
+                </span>
+              </div>
+            )}
+
             {/* Controls Bar: Search + Match Filter + Quick Selection */}
             <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 shadow-sm">
               {/* Search Box */}
@@ -491,10 +555,10 @@ export const FindAndInvitePage: React.FC = () => {
 
               <button
                 onClick={() => setIsDispatchModalOpen(true)}
-                disabled={selectedAlumniIds.length === 0}
+                disabled={selectedAlumniIds.length === 0 || !isActivityEligibleForInvites}
                 className={cn(
                   "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all shadow-md",
-                  selectedAlumniIds.length > 0
+                  selectedAlumniIds.length > 0 && isActivityEligibleForInvites
                     ? "bg-brand-iris text-white hover:bg-brand-iris/90 active:scale-95 shadow-brand-iris/30"
                     : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"
                 )}
@@ -554,6 +618,7 @@ export const FindAndInvitePage: React.FC = () => {
                     </label>
                     <input
                       type="date"
+                      min={todayIst}
                       value={responseDeadline}
                       onChange={(e) => setResponseDeadline(e.target.value)}
                       className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-iris/30 focus:border-brand-iris"

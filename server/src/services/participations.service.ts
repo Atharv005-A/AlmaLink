@@ -416,6 +416,7 @@ export async function getAlumniPointsHistory(alumniId: number): Promise<{
       alumniId,
       attended: true,
       verifiedAt: { not: null },
+      completionStatus: { not: "REJECTED" },
     },
     include: {
       activity: { select: { title: true, cell: { select: { name: true } } } },

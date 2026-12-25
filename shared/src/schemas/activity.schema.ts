@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const createActivitySchema = z.object({
+const activityFieldsObject = z.object({
   cellId: z.number().int().positive(),
   categoryId: z.number().int().positive(),
   title: z.string().min(3).max(150).trim(),
@@ -11,9 +11,33 @@ export const createActivitySchema = z.object({
   startAt: z.string().datetime("Please provide a valid ISO start date and time"),
   endAt: z.string().datetime("Please provide a valid ISO end date and time"),
   venue: z.string().min(2).max(200).trim(),
-  meetingLink: z.string().url("Must be a valid URL").optional().or(z.literal("")),
+  meetingLink: z.string().trim().url("Must be a valid URL").optional().or(z.literal("")),
   pointsWeight: z.number().int().min(1).max(100).default(10),
 });
+
+export const createActivitySchema = activityFieldsObject.refine(
+  (data) => new Date(data.endAt) > new Date(data.startAt),
+  {
+    message: "End date and time must be after start date and time",
+    path: ["endAt"],
+  }
+);
+
+export const updateActivitySchema = activityFieldsObject
+  .omit({ cellId: true })
+  .partial()
+  .refine(
+    (data) => {
+      if (data.startAt && data.endAt) {
+        return new Date(data.endAt) > new Date(data.startAt);
+      }
+      return true;
+    },
+    {
+      message: "End date and time must be after start date and time",
+      path: ["endAt"],
+    }
+  );
 
 export const bulkDispatchInvitationsSchema = z.object({
   activityId: z.number().int().positive(),
@@ -139,6 +163,7 @@ export const reviewParticipationSchema = z.object({
 });
 
 export type CreateActivityInput = z.infer<typeof createActivitySchema>;
+export type UpdateActivityInput = z.infer<typeof updateActivitySchema>;
 export type BulkDispatchInvitationsInput = z.infer<typeof bulkDispatchInvitationsSchema>;
 export type RsvpInvitationInput = z.infer<typeof rsvpInvitationSchema>;
 export type RecordParticipationInput = z.infer<typeof recordParticipationSchema>;

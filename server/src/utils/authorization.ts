@@ -42,3 +42,18 @@ export function assertInvitationOwnership(
     );
   }
 }
+
+/**
+ * Ensures invitations and RSVP reminders are only dispatched for active
+ * (PUBLISHED or ONGOING) activities — never for unpublished DRAFTs or terminal COMPLETED events.
+ */
+export function assertActivityAllowsInvitations(
+  status: string,
+  action = "dispatch invitations"
+): void {
+  if (status !== "PUBLISHED" && status !== "ONGOING") {
+    throw new Error(
+      `Cannot ${action} while activity is ${status}. Only Published or Ongoing activities are eligible.`
+    );
+  }
+}

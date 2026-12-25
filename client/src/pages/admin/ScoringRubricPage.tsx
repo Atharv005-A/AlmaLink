@@ -42,10 +42,19 @@ import { getErrorMessage } from "@/lib/utils";
 import { ScoringPolicyDTO } from "@almalink/shared";
 
 export const ScoringRubricPage: React.FC = () => {
-  const { data: policies = [], isLoading } = useScoringRubric();
+  const {
+    data: policies = [],
+    isLoading,
+    isError: isRubricError,
+    error: rubricError,
+  } = useScoringRubric();
   const { data: thresholdConfig } = useDualSignOffThreshold();
-  const { data: pendingApprovals = [], isLoading: loadingApprovals } =
-    usePendingParticipationApprovals(true);
+  const {
+    data: pendingApprovals = [],
+    isLoading: loadingApprovals,
+    isError: isApprovalsError,
+    error: approvalsError,
+  } = usePendingParticipationApprovals(true);
 
   const { mutate: updatePolicy, isPending: isUpdating } = useUpdateScoringPolicy();
   const { mutate: updateThreshold, isPending: isSavingThreshold } = useUpdateDualSignOffThreshold();
@@ -56,6 +65,7 @@ export const ScoringRubricPage: React.FC = () => {
   const [activePolicy, setActivePolicy] = useState<ScoringPolicyDTO | null>(null);
   const [editPoints, setEditPoints] = useState<number>(15);
   const [editDescription, setEditDescription] = useState<string>("");
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const [dualSignOffThreshold, setDualSignOffThreshold] = useState<number>(25);
   const [showResetConfirm, setShowResetConfirm] = useState<boolean>(false);
@@ -76,6 +86,7 @@ export const ScoringRubricPage: React.FC = () => {
 
   const handleOpenEdit = (policy: ScoringPolicyDTO) => {
     setErrorBanner(null);
+    setModalError(null);
     setActivePolicy(policy);
     setEditPoints(policy.defaultPoints);
     setEditDescription(policy.description || "");
@@ -83,7 +94,12 @@ export const ScoringRubricPage: React.FC = () => {
 
   const handleSavePolicy = () => {
     if (!activePolicy) return;
-    setErrorBanner(null);
+    setModalError(null);
+
+    if (!Number.isInteger(editPoints) || editPoints < 1 || editPoints > 100) {
+      setModalError("Default points must be a whole number between 1 and 100.");
+      return;
+    }
 
     updatePolicy(
       {
@@ -97,7 +113,7 @@ export const ScoringRubricPage: React.FC = () => {
           showSuccess("Scoring rubric policy updated successfully.");
         },
         onError: (err) => {
-          setErrorBanner(getErrorMessage(err, "Failed to update scoring policy."));
+          setModalError(getErrorMessage(err, "Failed to update scoring policy."));
         },
       }
     );
@@ -105,6 +121,14 @@ export const ScoringRubricPage: React.FC = () => {
 
   const handleSaveThreshold = () => {
     setErrorBanner(null);
+    if (
+      !Number.isInteger(dualSignOffThreshold) ||
+      dualSignOffThreshold < 1 ||
+      dualSignOffThreshold > 100
+    ) {
+      setErrorBanner("Dual sign-off threshold must be a whole number between 1 and 100 points.");
+      return;
+    }
     updateThreshold(dualSignOffThreshold, {
       onSuccess: (saved) => {
         showSuccess(`Dual sign-off threshold saved (${saved.thresholdPoints} pts).`);
@@ -205,22 +229,30 @@ export const ScoringRubricPage: React.FC = () => {
               </div>
             )}
 
-            {errorBanner && (
+            {(errorBanner || isRubricError || isApprovalsError) && (
               <div
                 role="alert"
                 className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-                  <span>{errorBanner}</span>
+                  <span>
+                    {errorBanner ||
+                      getErrorMessage(
+                        rubricError || approvalsError,
+                        "Failed to load scoring rubric data. Please refresh the page."
+                      )}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setErrorBanner(null)}
-                  className="font-semibold text-rose-700 hover:underline shrink-0"
-                >
-                  Dismiss
-                </button>
+                {errorBanner && (
+                  <button
+                    type="button"
+                    onClick={() => setErrorBanner(null)}
+                    className="font-semibold text-rose-700 hover:underline shrink-0"
+                  >
+                    Dismiss
+                  </button>
+                )}
               </div>
             )}
 
@@ -539,6 +571,16 @@ export const ScoringRubricPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-iris/20 resize-none"
                 />
               </div>
+
+              {modalError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2"
+                >
+                  <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                  <span>{modalError}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">

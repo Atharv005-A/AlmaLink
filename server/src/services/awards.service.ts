@@ -55,11 +55,12 @@ export class AwardsService {
         : {}),
     };
 
-    // Fetch all verified attended participations with related activity, cell, and alumni details
+    // Fetch all verified attended participations (excluding rejected dual sign-off entries)
     const participations = await prisma.participation.findMany({
       where: {
         attended: true,
         verifiedAt: { not: null },
+        completionStatus: { not: "REJECTED" },
         ...(Object.keys(activityWhere).length > 0 ? { activity: activityWhere } : {}),
         ...(filters.batch
           ? {

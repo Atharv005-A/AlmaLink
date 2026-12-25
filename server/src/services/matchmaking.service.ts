@@ -15,7 +15,10 @@
 
 import { prisma } from "../config/prisma.js";
 import { EmailService } from "./email.service.js";
-import { assertInvitationOwnership } from "../utils/authorization.js";
+import {
+  assertActivityAllowsInvitations,
+  assertInvitationOwnership,
+} from "../utils/authorization.js";
 import {
   ActivityMatchScore,
   BulkDispatchInvitationsInput,
@@ -129,6 +132,15 @@ export async function bulkDispatchInvitations(
 
   if (!activity) {
     throw new Error("Activity not found.");
+  }
+
+  assertActivityAllowsInvitations(activity.status, "dispatch invitations");
+
+  const todayIst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(
+    new Date()
+  );
+  if (responseDeadline < todayIst) {
+    throw new Error("RSVP response deadline cannot be in the past.");
   }
 
   const deadlineDate = new Date(responseDeadline);
@@ -378,6 +390,8 @@ export async function sendInvitationReminder(
   if (!invitation) {
     throw new Error("Invitation not found.");
   }
+
+  assertActivityAllowsInvitations(invitation.activity.status, "send RSVP reminders");
 
   if (invitation.status !== "SENT") {
     throw new Error("Reminders can only be sent for invitations awaiting response.");
