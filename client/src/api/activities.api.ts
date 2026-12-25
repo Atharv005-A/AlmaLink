@@ -7,7 +7,12 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "./client";
-import { ActivityDTO, ActivityStatus, CreateActivityInput } from "@almalink/shared";
+import {
+  ActivityDTO,
+  ActivityStatus,
+  CreateActivityInput,
+  UpdateActivityInput,
+} from "@almalink/shared";
 
 export const ACTIVITIES_QUERY_KEY = "activities";
 export const CATEGORIES_QUERY_KEY = "activity-categories";
@@ -67,6 +72,27 @@ export function useCreateActivity() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [ACTIVITIES_QUERY_KEY] });
+    },
+  });
+}
+
+export function useUpdateActivity() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      activityId,
+      input,
+    }: {
+      activityId: number;
+      input: UpdateActivityInput;
+    }) => {
+      const { data } = await apiClient.patch(`/activities/${activityId}`, input);
+      return data.data as ActivityDTO;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [ACTIVITIES_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [ACTIVITIES_QUERY_KEY, variables.activityId] });
     },
   });
 }

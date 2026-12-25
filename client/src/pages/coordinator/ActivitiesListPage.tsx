@@ -26,6 +26,7 @@ import {
   MapPin,
   Users,
   Trash2,
+  Pencil,
   ChevronRight,
   BookOpen,
   X,
@@ -318,6 +319,7 @@ export const ActivitiesListPage: React.FC = () => {
                       const match = activities.find((a) => a.activityId === id);
                       if (match) setSelectedActivity(match);
                     }}
+                    onEdit={(id) => navigate(`/coordinator/activities/${id}/edit`)}
                     onStatusChange={handleStatusChange}
                     onDelete={handleDelete}
                   />
@@ -514,16 +516,30 @@ export const ActivitiesListPage: React.FC = () => {
                                 </button>
                               )}
 
-                              {/* Delete — DRAFT only */}
+                              {/* Edit & Delete — DRAFT only */}
                               {activity.status === ActivityStatus.DRAFT && (
-                                <button
-                                  onClick={() => handleDelete(activity.activityId)}
-                                  disabled={isDeleting}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                                  title="Delete draft"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
+                                <>
+                                  <button
+                                    onClick={() =>
+                                      navigate(
+                                        `/coordinator/activities/${activity.activityId}/edit`
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-brand-iris/10 hover:text-brand-iris transition-colors"
+                                    title="Edit draft"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                    Edit
+                                  </button>
+                                  <button
+                                    onClick={() => handleDelete(activity.activityId)}
+                                    disabled={isDeleting}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                                    title="Delete draft"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </>
                               )}
 
                               {/* Open Detail modal */}
@@ -676,6 +692,20 @@ export const ActivitiesListPage: React.FC = () => {
                   >
                     Close
                   </button>
+
+                  {selectedActivity.status === ActivityStatus.DRAFT && (
+                    <button
+                      onClick={() => {
+                        const id = selectedActivity.activityId;
+                        setSelectedActivity(null);
+                        navigate(`/coordinator/activities/${id}/edit`);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-xl bg-slate-100 text-slate-800 hover:bg-slate-200 font-semibold transition-colors"
+                    >
+                      <Pencil className="h-4 w-4" />
+                      Edit Draft
+                    </button>
+                  )}
 
                   {selectedActivity.status !== ActivityStatus.DRAFT && (
                     <>

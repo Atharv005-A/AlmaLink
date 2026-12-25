@@ -23,7 +23,7 @@
  */
 
 import React from "react";
-import { Calendar, MapPin, Users, ChevronRight, Trash2 } from "lucide-react";
+import { Calendar, MapPin, Users, ChevronRight, Trash2, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ActivityStatusBadge } from "./ActivityStatusBadge";
 import { ActivityDTO, ActivityStatus } from "@almalink/shared";
@@ -44,6 +44,7 @@ interface ActivityCardProps {
   activity: ActivityDTO;
   isCoordinator?: boolean;
   onView: (id: number) => void;
+  onEdit?: (id: number) => void;
   onStatusChange: (id: number, newStatus: ActivityStatus) => void;
   onDelete: (id: number) => void;
 }
@@ -52,6 +53,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   activity,
   isCoordinator = true,
   onView,
+  onEdit,
   onStatusChange,
   onDelete,
 }) => {
@@ -150,7 +152,16 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
               </button>
             )}
 
-            {/* Delete only available on DRAFT activities */}
+            {/* Edit & Delete only available on DRAFT activities */}
+            {activity.status === ActivityStatus.DRAFT && onEdit && (
+              <button
+                onClick={() => onEdit(activity.activityId)}
+                className="p-1 text-slate-400 hover:text-brand-iris transition-colors rounded-lg hover:bg-brand-iris/10"
+                title="Edit draft"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            )}
             {activity.status === ActivityStatus.DRAFT && (
               <button
                 onClick={() => onDelete(activity.activityId)}

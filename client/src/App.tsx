@@ -135,6 +135,14 @@ export const App: React.FC = () => {
             }
           />
           <Route
+            path="/coordinator/activities/:id/edit"
+            element={
+              <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
+                <CreateActivityPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/coordinator/activities/:id/invite"
             element={
               <ProtectedRoute allowedRoles={[Role.CELL_COORDINATOR]}>
