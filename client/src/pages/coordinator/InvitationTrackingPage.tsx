@@ -34,7 +34,7 @@ import {
 import { useActivity, useActivities } from "@/api/activities.api";
 import { useActivityInvitations, useSendInvitationReminder } from "@/api/invitations.api";
 import { TableSkeleton } from "@/components/ui/skeleton";
-import { InvitationStatus, InvitationDTO } from "@almalink/shared";
+import { InvitationStatus, InvitationDTO, ActivityStatus } from "@almalink/shared";
 import { cn, getErrorMessage } from "@/lib/utils";
 
 // Format date helper
@@ -54,8 +54,21 @@ export const InvitationTrackingPage: React.FC = () => {
   const activityId = id ? parseInt(id, 10) : allActivities[0]?.activityId || 0;
 
   // ── Fetch Activity & Invitations ──
-  const { data: activity } = useActivity(activityId || undefined);
-  const { data: invitations = [], isLoading } = useActivityInvitations(activityId);
+  const {
+    data: activity,
+    isError: isActivityError,
+    error: activityError,
+  } = useActivity(activityId || undefined);
+  const {
+    data: invitations = [],
+    isLoading,
+    isError: isInvitationsError,
+    error: invitationsError,
+  } = useActivityInvitations(activityId);
+  const isInviteEligible =
+    !activity ||
+    activity.status === ActivityStatus.PUBLISHED ||
+    activity.status === ActivityStatus.ONGOING;
 
   // ── Local Filter & Reminder State ──
   const [filterStatus, setFilterStatus] = useState<InvitationStatus | "ALL">("ALL");
@@ -180,12 +193,17 @@ export const InvitationTrackingPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => {
-                    if (!activityId) return;
+                    if (!activityId || !isInviteEligible) return;
                     navigate(`/coordinator/activities/${activityId}/invite?from=invitations`, {
                       state: { from: "invitations" },
                     });
                   }}
-                  disabled={!activityId}
+                  disabled={!activityId || !isInviteEligible}
+                  title={
+                    !isInviteEligible
+                      ? `Invitations can only be dispatched when event is Published or Ongoing (current: ${activity?.status})`
+                      : "Find & Invite Alumni"
+                  }
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-iris text-white text-xs sm:text-sm font-semibold hover:bg-brand-iris/90 shadow-sm shadow-brand-iris/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <UserPlus className="h-4 w-4" />
@@ -221,6 +239,21 @@ export const InvitationTrackingPage: React.FC = () => {
 
           {/* ── Main Container ─────────────────────────────────────────────────── */}
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            {(isActivityError || isInvitationsError) && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2"
+              >
+                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                <span>
+                  {getErrorMessage(
+                    activityError || invitationsError,
+                    "Failed to load activity invitation roster. Please refresh the page."
+                  )}
+                </span>
+              </div>
+            )}
+
             {reminderSuccess && (
               <div
                 role="status"
