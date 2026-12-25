@@ -29,8 +29,11 @@ import {
   Search,
   FileCheck2,
   AlertCircle,
+  UserPlus,
+  X,
 } from "lucide-react";
 
+import { useQuery } from "@tanstack/react-query";
 import { useActivity, useActivities } from "@/api/activities.api";
 import { useActivityInvitations } from "@/api/invitations.api";
 import {
@@ -38,6 +41,7 @@ import {
   useDualSignOffThreshold,
   useRecordAttendance,
 } from "@/api/participations.api";
+import { alumniDirectoryApi, AlumniListItem } from "@/api/alumni-directory.api";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminHeader } from "@/components/layout/AdminHeader";
 import { TableSkeleton } from "@/components/ui/skeleton";
@@ -61,11 +65,23 @@ export const AttendanceRecordingPage: React.FC = () => {
   const activityId = id ? parseInt(id, 10) : allActivities[0]?.activityId || 0;
 
   // ── Fetch Activity, Invitations & Participations ──
-  const { data: activity } = useActivity(activityId || undefined);
-  const { data: invitations = [], isLoading: loadingInvitations } =
-    useActivityInvitations(activityId);
-  const { data: participations = [], isLoading: loadingParticipations } =
-    useActivityParticipations(activityId);
+  const {
+    data: activity,
+    isError: isActivityError,
+    error: activityError,
+  } = useActivity(activityId || undefined);
+  const {
+    data: invitations = [],
+    isLoading: loadingInvitations,
+    isError: isInvitationsError,
+    error: invitationsError,
+  } = useActivityInvitations(activityId);
+  const {
+    data: participations = [],
+    isLoading: loadingParticipations,
+    isError: isParticipationsError,
+    error: participationsError,
+  } = useActivityParticipations(activityId);
 
   const { mutate: recordAttendance, isPending: isSubmitting } = useRecordAttendance();
   const { data: thresholdConfig } = useDualSignOffThreshold();
@@ -92,6 +108,23 @@ export const AttendanceRecordingPage: React.FC = () => {
 
   // Search filter
   const [searchQuery, setSearchQuery] = useState("");
+  const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
+  const [walkInSearch, setWalkInSearch] = useState("");
+
+  const {
+    data: verifiedAlumniResponse,
+    isLoading: loadingWalkInDirectory,
+    isError: walkInDirectoryError,
+  } = useQuery({
+    queryKey: ["verified-alumni-walkin", walkInSearch],
+    queryFn: () =>
+      alumniDirectoryApi.getAlumniList({
+        status: "VERIFIED",
+        limit: 50,
+        search: walkInSearch.trim() || undefined,
+      }),
+    enabled: isWalkInModalOpen,
+  });
 
   // Filter confirmed invitees (who RSVP'd ACCEPTED) + existing participations
   const confirmedInvitees = invitations.filter((inv) => inv.status === InvitationStatus.ACCEPTED);
@@ -171,20 +204,53 @@ export const AttendanceRecordingPage: React.FC = () => {
     setEvidenceUrlVal(item.evidenceUrl || "");
   };
 
+  const handleOpenWalkInModal = (alumnus: AlumniListItem) => {
+    setSaveError(null);
+    setIsWalkInModalOpen(false);
+    setActiveModal({
+      alumniId: alumnus.alumniId,
+      alumniName: alumnus.fullName,
+      invitationId: undefined,
+      initialRole: "Walk-In Contributor",
+      initialAttended: true,
+      initialPoints: activity?.pointsWeight || 15,
+      initialEvidenceUrl: "",
+    });
+    setAttendedVal(true);
+    setRoleVal("Walk-In Contributor");
+    setPointsVal(activity?.pointsWeight || 15);
+    setEvidenceUrlVal("");
+  };
+
   const handleSaveAttendance = () => {
-    if (!activeModal) return;
+    if (!activeModal || !activityId) return;
     setSaveError(null);
     setSaveSuccessMsg(null);
+
+    const trimmedRole = roleVal.trim() || "Participant";
+    if (attendedVal && trimmedRole.length < 2) {
+      setSaveError("Confirmed role must be at least 2 characters.");
+      return;
+    }
+    if (attendedVal && (pointsVal < 1 || pointsVal > 100)) {
+      setSaveError("Contribution points must be between 1 and 100.");
+      return;
+    }
+    const trimmedEvidence = evidenceUrlVal.trim();
+    if (trimmedEvidence && !/^https?:\/\/.+/i.test(trimmedEvidence)) {
+      setSaveError("Supporting evidence link must be a valid http:// or https:// URL.");
+      return;
+    }
 
     recordAttendance(
       {
         activityId,
         alumniId: activeModal.alumniId,
         invitationId: activeModal.invitationId,
-        role: roleVal || "Participant",
+        role: trimmedRole,
         attended: attendedVal,
         pointsAwarded: attendedVal ? pointsVal : 0,
-        evidenceUrl: evidenceUrlVal || undefined,
+        evidenceUrl: trimmedEvidence || undefined,
         completionStatus: attendedVal ? "COMPLETED" : "ABSENT",
       },
       {
@@ -257,7 +323,19 @@ export const AttendanceRecordingPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWalkInSearch("");
+                    setIsWalkInModalOpen(true);
+                  }}
+                  disabled={!activityId}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-brand-iris text-white text-xs font-semibold hover:bg-brand-iris/90 transition-colors shadow-xs disabled:opacity-50"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  Record Walk-In Participant
+                </button>
                 <button
                   onClick={() => navigate(`/coordinator/activities/${activityId}/invitations`)}
                   className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
@@ -289,6 +367,21 @@ export const AttendanceRecordingPage: React.FC = () => {
 
           {/* ── Main Container ─────────────────────────────────────────────── */}
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            {(isActivityError || isInvitationsError || isParticipationsError) && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex items-center gap-2"
+              >
+                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                <span>
+                  {getErrorMessage(
+                    activityError || invitationsError || participationsError,
+                    "Failed to load activity attendance records. Please refresh the page."
+                  )}
+                </span>
+              </div>
+            )}
+
             {saveSuccessMsg && (
               <div
                 role="status"
@@ -378,9 +471,22 @@ export const AttendanceRecordingPage: React.FC = () => {
                     No confirmed invitees found
                   </p>
                   <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                    Alumni who accept their event invitations will automatically appear in this
-                    attendance roster.
+                    Alumni who accept their event invitations appear here automatically, or you can
+                    record an uninvited walk-in contributor manually.
                   </p>
+                  {activityId > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWalkInSearch("");
+                        setIsWalkInModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-iris text-white text-xs font-semibold hover:bg-brand-iris/90 transition-colors"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      Record Walk-In Participant
+                    </button>
+                  )}
                 </div>
               ) : (
                 <>
@@ -589,6 +695,105 @@ export const AttendanceRecordingPage: React.FC = () => {
           </div>
         </main>
       </div>
+
+      {/* ── Walk-In Verified Alumni Picker Modal ─────────────────────────── */}
+      {isWalkInModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsWalkInModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-brand-iris">
+                  Walk-In Attendance
+                </span>
+                <h3 className="text-base font-bold text-slate-900 mt-0.5">
+                  Select Verified Alumnus
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Add a verified alumnus who attended without an accepted RSVP.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsWalkInModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="relative">
+              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={walkInSearch}
+                onChange={(e) => setWalkInSearch(e.target.value)}
+                placeholder="Search verified alumni by name, company, or program…"
+                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-iris/20"
+              />
+            </div>
+
+            {walkInDirectoryError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2"
+              >
+                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                <span>Failed to load verified alumni directory.</span>
+              </div>
+            )}
+
+            <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+              {loadingWalkInDirectory ? (
+                <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="h-4 w-4 animate-spin text-brand-iris" />
+                  Loading verified alumni…
+                </div>
+              ) : (
+                (() => {
+                  const existingIds = new Set(rosterItems.map((r) => r.alumniId));
+                  const candidates = (verifiedAlumniResponse?.data ?? []).filter(
+                    (a) => !existingIds.has(a.alumniId)
+                  );
+                  if (candidates.length === 0) {
+                    return (
+                      <div className="py-10 text-center text-xs text-slate-500 px-4">
+                        No additional verified alumni match your search.
+                      </div>
+                    );
+                  }
+                  return candidates.map((alumnus) => (
+                    <button
+                      key={alumnus.alumniId}
+                      type="button"
+                      onClick={() => handleOpenWalkInModal(alumnus)}
+                      className="w-full text-left px-4 py-3 hover:bg-brand-iris/5 transition-colors flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">
+                          {alumnus.fullName}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {alumnus.program} · Class of {alumnus.graduationYear}
+                          {alumnus.organization ? ` · ${alumnus.organization}` : ""}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-[11px] font-semibold text-brand-iris">
+                        Select →
+                      </span>
+                    </button>
+                  ));
+                })()
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Attendance & Points Award Modal ───────────────────────────────── */}
       {activeModal && (
