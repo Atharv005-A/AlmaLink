@@ -129,6 +129,43 @@ export async function createActivity(req: Request, res: Response): Promise<void>
   }
 }
 
+// ─── PATCH /api/activities/:id ────────────────────────────────────────────────
+/**
+ * Updates fields of a DRAFT activity owned by the requesting coordinator's cell.
+ *
+ * Accessible by: Cell Coordinator ONLY
+ */
+export async function updateActivity(req: Request, res: Response): Promise<void> {
+  try {
+    const activityId = parseInt(req.params.id, 10);
+    if (isNaN(activityId)) {
+      res.status(400).json({ status: "fail", message: "Invalid activity ID." });
+      return;
+    }
+
+    const existing = await ActivitiesService.getActivityById(activityId);
+    if (!existing) {
+      res.status(404).json({ status: "fail", message: "Activity not found." });
+      return;
+    }
+    assertCoordinatorCellOwnership(req.user, existing.cellId);
+
+    const updated = await ActivitiesService.updateActivity(activityId, req.body);
+
+    res.status(200).json({
+      status: "success",
+      message: "Draft activity updated successfully.",
+      data: updated,
+    });
+  } catch (error: any) {
+    if (error instanceof ForbiddenError) {
+      res.status(403).json({ status: "fail", message: error.message });
+      return;
+    }
+    res.status(400).json({ status: "fail", message: error.message || "Failed to update draft." });
+  }
+}
+
 // ─── PATCH /api/activities/:id/status ────────────────────────────────────────
 /**
  * Advances the activity lifecycle:

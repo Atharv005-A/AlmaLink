@@ -21,7 +21,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { requireRole, requireCellAccess } from "../middleware/rbac.middleware.js";
 import { validateBody } from "../middleware/validate.middleware.js";
-import { createActivitySchema } from "@almalink/shared";
+import { createActivitySchema, updateActivitySchema } from "@almalink/shared";
 import { Role } from "@almalink/shared";
 import * as ActivitiesController from "../controllers/activities.controller.js";
 
@@ -60,6 +60,15 @@ router.post(
   requireCellAccess,
   validateBody(createActivitySchema),
   ActivitiesController.createActivity
+);
+
+// ─── Update a DRAFT activity ──────────────────────────────────────────────────
+// PATCH /api/activities/:id
+router.patch(
+  "/:id",
+  requireRole(Role.CELL_COORDINATOR),
+  validateBody(updateActivitySchema),
+  ActivitiesController.updateActivity
 );
 
 // ─── Update activity status (lifecycle transition) ────────────────────────────
